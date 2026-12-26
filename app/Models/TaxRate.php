@@ -2,13 +2,13 @@
 
 namespace App\Models;
 
+use App\Exceptions\AturanBisnis;
 use Illuminate\Database\Eloquent\Model;
-use RuntimeException;
 
 class TaxRate extends Model
 {
     protected $fillable = ['tax_type', 'rate', 'effective_from', 'effective_until', 'is_active', 'description'];
-    protected $casts = ['rate' => 'decimal:4', 'effective_from' => 'date', 'effective_until' => 'date', 'is_active' => 'boolean'];
+    protected $casts = ['rate' => 'decimal:4', 'effective_from' => 'date:Y-m-d', 'effective_until' => 'date:Y-m-d', 'is_active' => 'boolean'];
 
     public static function rateFor(string $type, $date): float
     {
@@ -18,8 +18,13 @@ class TaxRate extends Model
             ->latest('effective_from')->value('rate');
 
         if ($rate === null) {
-            throw new RuntimeException("Tarif {$type} untuk tanggal transaksi belum dikonfigurasi.");
+            throw new AturanBisnis("Tarif {$type} untuk tanggal transaksi belum dikonfigurasi.");
         }
         return (float) $rate;
+    }
+
+    public static function ppnRupiah(float $dpp, float $tarif): float
+    {
+        return round($dpp * $tarif / 100);
     }
 }

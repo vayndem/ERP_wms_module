@@ -122,7 +122,7 @@ class KepatuhanPajakService
                 'Perusahaan',
                 'NPWP_PERUSAHAAN',
                 'Perusahaan',
-                'NPWP perusahaan (konfigurasi NPWP_PERUSAHAAN) kosong atau bukan 16 digit angka.'
+                'NPWP perusahaan di pengaturan server kosong atau bukan 16 digit angka.'
             ));
         }
 
@@ -132,7 +132,7 @@ class KepatuhanPajakService
                 'Perusahaan',
                 'NITKU_PERUSAHAAN',
                 'Perusahaan',
-                'NITKU perusahaan (konfigurasi NITKU_PERUSAHAAN) kosong atau bukan 22 digit angka.'
+                'NITKU perusahaan di pengaturan server kosong atau bukan 22 digit angka.'
             ));
         }
 

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Exports\GenericTableExport;
 use App\Http\Requests\BatalkanBuktiPotongRequest;
 use App\Http\Requests\ExportBuktiPotongRequest;
@@ -12,7 +14,6 @@ use App\Services\BuktiPotongExportService;
 use App\Services\BuktiPotongService;
 use App\Services\KepatuhanPajakService;
 use Maatwebsite\Excel\Facades\Excel;
-use RuntimeException;
 
 class BuktiPotongController extends Controller
 {
@@ -75,7 +76,9 @@ class BuktiPotongController extends Controller
 
         try {
             $this->bukti->terbitkan($buktiPotong, $validated['nomor_bukti_djp'], $validated['tanggal_diterbitkan'] ?? null, $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['bukti_potong' => $e->getMessage()])->withInput();
         }
 
@@ -88,7 +91,9 @@ class BuktiPotongController extends Controller
 
         try {
             $this->bukti->batalkan($buktiPotong, $request->validated()['alasan'], $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['bukti_potong' => $e->getMessage()]);
         }
 
@@ -101,7 +106,9 @@ class BuktiPotongController extends Controller
 
         try {
             $baru = $this->bukti->buatPembetulan($buktiPotong, $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['bukti_potong' => $e->getMessage()]);
         }
 
@@ -116,7 +123,9 @@ class BuktiPotongController extends Controller
 
         try {
             $xml = $this->ekspor->xml($validated['masa'], $validated['status']);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return redirect()->route('bukti-potong.index', ['masa' => $validated['masa']])->withErrors(['ekspor' => $e->getMessage()]);
         }
 

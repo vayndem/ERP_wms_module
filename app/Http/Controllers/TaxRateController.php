@@ -13,7 +13,9 @@ class TaxRateController extends Controller
     {
         $this->authorize('viewAny', TaxRate::class);
         if ($request->ajax()) {
-            return datatables()->of(TaxRate::query()->orderBy('tax_type')->latest('effective_from'))->make(true);
+            return datatables()->of(TaxRate::query()->orderBy('tax_type')->latest('effective_from'))
+                ->whitelist(['tax_type', 'rate', 'effective_from', 'effective_until', 'description'])
+                ->make(true);
         }
         return view('tax_rate.index');
     }
