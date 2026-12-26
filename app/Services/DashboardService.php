@@ -105,7 +105,7 @@ class DashboardService
         $kelompokTugas = collect($urutanKelompok)->mapWithKeys(fn (string $kelompok) => [
             $kelompok => $tugas->where('kelompok', $kelompok)->values(),
         ]);
-        $kpi = collect($data['tasks'] ?? [])->take(4)->values();
+        $kpi = collect($data['tasks'] ?? [])->values();
         $lewat = $tugas->where('kelompok', 'Lewat tenggat')->count();
         $hariIni = $tugas->where('kelompok', 'Hari ini')->count();
         [$namaPeran, $judulLama, $deskripsi] = match (true) {
@@ -188,22 +188,23 @@ class DashboardService
         $draftJurnals = Jurnal::where('status', 'DRAFT')->count();
         $postedJurnals = Jurnal::where('status', 'POSTED')->count();
         $masalahRekonsiliasi = $this->masalahRekonsiliasi();
-        $putawayTertunda = PenerimaanBarang::where('document_type', 'GOODS')->where('receiving_status', '!=', 'PUTAWAY')->count();
-        $totalPenerimaan = PenerimaanBarang::where('document_type', 'GOODS')->count();
+        $putawayTertunda = PenerimaanBarang::berlaku()->where('document_type', 'GOODS')->where('receiving_status', '!=', 'PUTAWAY')->count();
+        $totalPenerimaan = PenerimaanBarang::berlaku()->where('document_type', 'GOODS')->count();
 
         $poLines = DB::table('wms_pesanan_pembelian_detail as d')
             ->join('wms_pesanan_pembelian as p', 'p.no_po', '=', 'd.no_po')
-            ->where('p.status', PesananPembelian::OPEN)
+            ->whereIn('p.no_po', PesananPembelian::berstatusPo(PesananPembelian::STATUS_PO_BELUM_SELESAI)->select('no_po'))
             ->selectRaw('COUNT(*) as total, SUM(CASE WHEN d.diterima >= d.jumlah THEN 1 ELSE 0 END) as selesai')
             ->first();
 
         return [
             'tasks' => collect([
                 ['label' => 'Request Menunggu Approval', 'count' => MaterialRequest::where('status', MaterialRequest::PENDING)->count(), 'url' => route('request.index'), 'icon' => 'fa-file-circle-question', 'tone' => 'warning'],
-                ['label' => 'PO Terbuka', 'count' => PesananPembelian::where('status', PesananPembelian::OPEN)->count(), 'url' => route('pembelian.index'), 'icon' => 'fa-file-invoice', 'tone' => 'info'],
-                ['label' => 'Penerimaan Belum Ditagih', 'count' => PenerimaanBarang::whereNull('no_invoice')->count(), 'url' => route('penerimaan-barang.index'), 'icon' => 'fa-receipt', 'tone' => 'neutral'],
+                ['label' => 'PO Terbuka', 'count' => PesananPembelian::berstatusPo(PesananPembelian::STATUS_PO_TERBUKA)->count(), 'url' => route('pembelian.index', ['status_po' => PesananPembelian::STATUS_PO_TERBUKA]), 'icon' => 'fa-file-invoice', 'tone' => 'info'],
+                ['label' => 'Penerimaan Belum Ditagih', 'count' => PenerimaanBarang::berlaku()->whereNull('no_invoice')->count(), 'url' => route('penerimaan-barang.index'), 'icon' => 'fa-receipt', 'tone' => 'neutral'],
                 ['label' => 'Invoice Menunggu Approval', 'count' => FakturPembelian::where('status', FakturPembelian::PENDING_APPROVAL)->count(), 'url' => route('faktur-pembelian.index'), 'icon' => 'fa-hourglass-half', 'tone' => 'info'],
                 ['label' => 'Invoice Jatuh Tempo', 'count' => FakturPembelian::whereNotIn('status', [FakturPembelian::VOID, FakturPembelian::PENDING_APPROVAL])->where('sisa_tagihan', '>', 0)->whereDate('tgl_deadline_pembayaran', '<', today())->count(), 'url' => route('faktur-pembelian.index'), 'icon' => 'fa-clock', 'tone' => 'error'],
+                ['label' => 'Bahan Di Bawah Planning', 'count' => Bahan::diBawahPlanning()->count(), 'url' => route('bahan.index', ['bawah_planning' => 1]), 'icon' => 'fa-triangle-exclamation', 'tone' => 'warning'],
                 ['label' => 'Stok Kedaluwarsa', 'count' => $kedaluwarsa['expired'], 'url' => route('wms-control.index'), 'icon' => 'fa-circle-exclamation', 'tone' => 'error'],
                 ['label' => 'Mendekati Kedaluwarsa (30 Hari)', 'count' => $kedaluwarsa['near_expiry'], 'url' => route('wms-control.index'), 'icon' => 'fa-hourglass-half', 'tone' => 'warning'],
                 ['label' => 'Penerimaan Menunggu Putaway', 'count' => $putawayTertunda, 'url' => route('wms-control.index'), 'icon' => 'fa-dolly', 'tone' => 'warning'],
@@ -236,20 +237,20 @@ class DashboardService
                 ->where('requests.status', MaterialRequest::APPROVED)
                 ->whereRaw('COALESCE(request_details.realisasi, 0) < COALESCE(request_details.jumlah_acc, request_details.jumlah_minta)')
                 ->count(),
-            'open_purchase_orders' => PesananPembelian::where('status', PesananPembelian::OPEN)->count(),
+            'open_purchase_orders' => PesananPembelian::berstatusPo(PesananPembelian::STATUS_PO_TERBUKA)->count(),
             'awaiting_receipt' => PesananPembelian::where('status', PesananPembelian::OPEN)
                 ->whereHas('details', fn ($query) => $query->whereColumn('diterima', '<', 'jumlah'))
                 ->count(),
-            'unbilled_receipts' => PenerimaanBarang::whereNull('no_invoice')->count(),
+            'unbilled_receipts' => PenerimaanBarang::berlaku()->whereNull('no_invoice')->count(),
             'unpaid_invoices' => FakturPembelian::where('status', '!=', FakturPembelian::VOID)->where('sisa_tagihan', '>', 0)->count(),
             'overdue_invoices' => FakturPembelian::where('status', '!=', FakturPembelian::VOID)->where('sisa_tagihan', '>', 0)
                 ->whereDate('tgl_deadline_pembayaran', '<', today())->count(),
-            'stock_attention' => Bahan::whereColumn('stok_onhand', '<', 'planning')->count(),
+            'stock_attention' => Bahan::diBawahPlanning()->count(),
         ];
 
         $poLines = DB::table('wms_pesanan_pembelian_detail as d')
             ->join('wms_pesanan_pembelian as p', 'p.no_po', '=', 'd.no_po')
-            ->where('p.status', PesananPembelian::OPEN)
+            ->whereIn('p.no_po', PesananPembelian::berstatusPo(PesananPembelian::STATUS_PO_BELUM_SELESAI)->select('no_po'))
             ->selectRaw('COUNT(*) as total, SUM(CASE WHEN d.diterima >= d.jumlah THEN 1 ELSE 0 END) as selesai')
             ->first();
 
@@ -260,8 +261,8 @@ class DashboardService
             ->first();
 
         $pendingApprovalInvoices = FakturPembelian::where('status', FakturPembelian::PENDING_APPROVAL)->count();
-        $openServiceOrders = PesananPembelian::where('document_type', 'SERVICE')->where('status', PesananPembelian::OPEN)->count();
-        $unbilledServiceReceipts = PenerimaanJasa::whereNull('no_invoice')->count();
+        $openServiceOrders = PesananPembelian::where('document_type', 'SERVICE')->berstatusPo(PesananPembelian::STATUS_PO_TERBUKA)->count();
+        $unbilledServiceReceipts = PenerimaanJasa::berlaku()->whereNull('no_invoice')->count();
         $activeReturs = ReturPembelian::where('status', ReturPembelian::POSTED)->count();
 
         return [
@@ -270,8 +271,8 @@ class DashboardService
             'openPurchaseOrders' => PesananPembelian::with('supplier')
                 ->withSum('details as ordered_quantity', 'jumlah')
                 ->withSum('details as received_quantity', 'diterima')
-                ->where('status', PesananPembelian::OPEN)->latest('tanggal')->limit(5)->get(),
-            'unbilledReceipts' => PenerimaanBarang::with('pembelian.supplier')->whereNull('no_invoice')->latest('tanggal')->limit(5)->get(),
+                ->berstatusPo(PesananPembelian::STATUS_PO_TERBUKA)->latest('tanggal')->limit(5)->get(),
+            'unbilledReceipts' => PenerimaanBarang::berlaku()->with('pembelian.supplier')->whereNull('no_invoice')->latest('tanggal')->limit(5)->get(),
             'dueInvoices' => FakturPembelian::with('supplier')->where('status', '!=', FakturPembelian::VOID)
                 ->where('sisa_tagihan', '>', 0)
                 ->orderByRaw('tgl_deadline_pembayaran IS NULL')
@@ -284,13 +285,14 @@ class DashboardService
             'tasks' => collect([
                 ['label' => 'Request Menunggu Approval', 'count' => $metrics['pending_requests'], 'url' => route('request.index'), 'icon' => 'fa-file-circle-question', 'tone' => 'warning'],
                 ['label' => 'Request Disetujui Belum Di-PO-kan', 'count' => $metrics['approved_unrealized'], 'url' => route('request.index'), 'icon' => 'fa-cart-plus', 'tone' => 'info'],
-                ['label' => 'PO Terbuka', 'count' => $metrics['open_purchase_orders'], 'url' => route('pembelian.index'), 'icon' => 'fa-file-invoice', 'tone' => 'info'],
+                ['label' => 'PO Terbuka', 'count' => $metrics['open_purchase_orders'], 'url' => route('pembelian.index', ['status_po' => PesananPembelian::STATUS_PO_TERBUKA]), 'icon' => 'fa-file-invoice', 'tone' => 'info'],
+                ['label' => 'PO Menunggu Tagihan', 'count' => PesananPembelian::menungguTagihan()->count(), 'url' => route('pembelian.index', ['menunggu_tagihan' => 1]), 'icon' => 'fa-file-invoice', 'tone' => 'neutral'],
                 ['label' => 'PO Menunggu Penerimaan', 'count' => $metrics['awaiting_receipt'], 'url' => route('pembelian.index'), 'icon' => 'fa-truck', 'tone' => 'warning'],
                 ['label' => 'Penerimaan Barang Belum Ditagih', 'count' => $metrics['unbilled_receipts'], 'url' => route('penerimaan-barang.index'), 'icon' => 'fa-receipt', 'tone' => 'neutral'],
                 ['label' => 'Invoice Menunggu Persetujuan Manager', 'count' => $pendingApprovalInvoices, 'url' => route('faktur-pembelian.index'), 'icon' => 'fa-hourglass-half', 'tone' => 'info'],
                 ['label' => 'Invoice Belum Lunas', 'count' => $metrics['unpaid_invoices'], 'url' => route('faktur-pembelian.index'), 'icon' => 'fa-file-invoice-dollar', 'tone' => 'neutral'],
                 ['label' => 'Invoice Jatuh Tempo', 'count' => $metrics['overdue_invoices'], 'url' => route('faktur-pembelian.index'), 'icon' => 'fa-clock', 'tone' => 'error'],
-                ['label' => 'Bahan Di Bawah Planning', 'count' => $metrics['stock_attention'], 'url' => route('bahan.index'), 'icon' => 'fa-triangle-exclamation', 'tone' => 'warning'],
+                ['label' => 'Bahan Di Bawah Planning', 'count' => $metrics['stock_attention'], 'url' => route('bahan.index', ['bawah_planning' => 1]), 'icon' => 'fa-triangle-exclamation', 'tone' => 'warning'],
                 ['label' => 'PO Jasa Terbuka', 'count' => $openServiceOrders, 'url' => route('pesanan-jasa.index'), 'icon' => 'fa-handshake', 'tone' => 'info'],
                 ['label' => 'Penerimaan Jasa Belum Ditagih', 'count' => $unbilledServiceReceipts, 'url' => route('penerimaan-jasa.index'), 'icon' => 'fa-receipt', 'tone' => 'neutral'],
                 ['label' => 'Retur Pembelian Aktif', 'count' => $activeReturs, 'url' => route('retur-pembelian.index'), 'icon' => 'fa-rotate-left', 'tone' => 'neutral'],
@@ -353,28 +355,20 @@ class DashboardService
     private function gudang(User $user): array
     {
         $warehouseIds = $user->accessibleGudangIds();
-        $stockAttention = DB::query()->fromSub(
-            DB::table('stok_gudangs as sg')
-                ->join('bahans as b', 'b.id', '=', 'sg.bahan_id')
-                ->whereIn('sg.gudang_id', $warehouseIds)
-                ->select('sg.bahan_id')
-                ->groupBy('sg.bahan_id', 'b.planning')
-                ->havingRaw('SUM(sg.stok_tersedia) <= b.planning'),
-            'stok_per_bahan'
-        )->count();
-        $receiptsToday = PenerimaanBarang::whereIn('gudang_id', $warehouseIds)->whereDate('tanggal', today())->count();
-        $issuesToday = PemakaianBarang::whereIn('id_gudang_asal', $warehouseIds)->whereDate('tanggal', today())->count();
+        $stockAttention = Bahan::diBawahPlanning()->count();
+        $receiptsToday = PenerimaanBarang::berlaku()->whereIn('gudang_id', $warehouseIds)->whereDate('tanggal', today())->count();
+        $issuesToday = PemakaianBarang::where('status', '!=', PemakaianBarang::REVERSED)->whereIn('id_gudang_asal', $warehouseIds)->whereDate('tanggal', today())->count();
         $statusOpnameTerbuka = [StockOpname::DRAFT, StockOpname::REJECTED, StockOpname::SUBMITTED, StockOpname::APPROVED];
         $openOpnames = StockOpname::whereIn('warehouse_id', $warehouseIds)->whereIn('status', $statusOpnameTerbuka)->count();
-        $serviceBapsToday = PenerimaanJasa::whereIn('gudang_id', $warehouseIds)->whereDate('tanggal', today())->count();
+        $serviceBapsToday = PenerimaanJasa::berlaku()->whereIn('gudang_id', $warehouseIds)->whereDate('tanggal', today())->count();
         $transfersInProgress = DB::table('transfer_gudangs')
             ->where(fn ($query) => $query->whereIn('gudang_asal_id', $warehouseIds)->orWhereIn('gudang_tujuan_id', $warehouseIds))
             ->whereIn('status', ['DRAFT', 'DIAJUKAN', 'DIKIRIM'])->count();
         $myPendingRequests = MaterialRequest::where('requested_by', $user->id)->where('status', MaterialRequest::PENDING)->count();
         $expiry = $this->hitungKedaluwarsa($warehouseIds);
 
-        $putawayTertunda = PenerimaanBarang::whereIn('gudang_id', $warehouseIds)->where('document_type', 'GOODS')->where('receiving_status', '!=', 'PUTAWAY')->count();
-        $totalPenerimaan = PenerimaanBarang::whereIn('gudang_id', $warehouseIds)->where('document_type', 'GOODS')->count();
+        $putawayTertunda = PenerimaanBarang::berlaku()->whereIn('gudang_id', $warehouseIds)->where('document_type', 'GOODS')->where('receiving_status', '!=', 'PUTAWAY')->count();
+        $totalPenerimaan = PenerimaanBarang::berlaku()->whereIn('gudang_id', $warehouseIds)->where('document_type', 'GOODS')->count();
         $opnameSelesai = StockOpname::whereIn('warehouse_id', $warehouseIds)->where('status', StockOpname::POSTED)->count();
 
         return [
@@ -382,7 +376,7 @@ class DashboardService
                 ['label' => 'Stok Kedaluwarsa', 'count' => $expiry['expired'], 'url' => route('wms-control.index'), 'icon' => 'fa-circle-exclamation', 'tone' => 'error'],
                 ['label' => 'Mendekati Kedaluwarsa (30 Hari)', 'count' => $expiry['near_expiry'], 'url' => route('wms-control.index'), 'icon' => 'fa-hourglass-half', 'tone' => 'warning'],
                 ['label' => 'Penerimaan Menunggu Putaway', 'count' => $putawayTertunda, 'url' => route('wms-control.index'), 'icon' => 'fa-dolly', 'tone' => 'warning'],
-                ['label' => 'Bahan Perlu Perhatian Stok', 'count' => $stockAttention, 'url' => route('bahan.index'), 'icon' => 'fa-triangle-exclamation', 'tone' => 'warning'],
+                ['label' => 'Bahan Di Bawah Planning', 'count' => $stockAttention, 'url' => route('bahan.index', ['bawah_planning' => 1]), 'icon' => 'fa-triangle-exclamation', 'tone' => 'warning'],
                 ['label' => 'Penerimaan Hari Ini', 'count' => $receiptsToday, 'url' => route('penerimaan-barang.index'), 'icon' => 'fa-truck-ramp-box', 'tone' => 'info'],
                 ['label' => 'Pemakaian Hari Ini', 'count' => $issuesToday, 'url' => route('pemakaian-barang.index'), 'icon' => 'fa-boxes-packing', 'tone' => 'info'],
                 ['label' => 'Stock Opname Terbuka', 'count' => $openOpnames, 'url' => route('stock-opname.index'), 'icon' => 'fa-clipboard-list', 'tone' => 'warning'],
@@ -416,7 +410,7 @@ class DashboardService
     {
         $warehouseIds = $user->accessibleGudangIds('npk');
         $opnameIds = $user->accessibleGudangIds('opname');
-        $issuesToday = PemakaianBarang::whereIn('id_gudang_asal', $warehouseIds)->whereDate('tanggal', today())->count();
+        $issuesToday = PemakaianBarang::where('status', '!=', PemakaianBarang::REVERSED)->whereIn('id_gudang_asal', $warehouseIds)->whereDate('tanggal', today())->count();
         $transfersInProgress = DB::table('transfer_gudangs')
             ->where(fn ($query) => $query->whereIn('gudang_asal_id', $warehouseIds)->orWhereIn('gudang_tujuan_id', $warehouseIds))
             ->whereIn('status', ['DRAFT', 'DIAJUKAN'])->count();
@@ -502,7 +496,7 @@ class DashboardService
                 $inv->tanggal,
                 route('faktur-pembelian.index'),
                 (float) $inv->grand_total,
-            ))->all())->merge($this->pengingatan->invoiceJatuhTempo())->sortBy('hari')->values(),
+            ))->all())->merge($this->pengingatan->invoiceJatuhTempo())->merge($this->pengingatan->fakturTanpaNomorPajak())->sortBy('hari')->values(),
             'progress' => [
                 $this->progres('Jurnal Sudah Diposting', (float) $postedJurnals, (float) ($postedJurnals + $draftJurnals), 'Jurnal POSTED dibanding yang masih draft'),
                 $this->progres('Aset Punya Kelompok Fiskal', (float) $asetBerkelompokFiskal, (float) $totalAsetAktif, 'Tanpa kelompok fiskal, pajak tangguhan aset itu tidak bisa dihitung'),

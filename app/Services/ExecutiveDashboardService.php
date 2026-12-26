@@ -2,17 +2,28 @@
 
 namespace App\Services;
 
+use App\Models\AccountingSetting;
 use App\Models\FakturPembelian;
 use App\Models\Jurnal;
 use App\Models\JurnalDetail;
 use App\Models\KategoriBahan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class ExecutiveDashboardService
 {
     public function inventoryValueTrend(int $months = 6): array
     {
-        $persediaanAccountIds = KategoriBahan::whereNotNull('coa_persediaan_id')->distinct()->pluck('coa_persediaan_id');
+        $persediaanAccountIds = DB::table('kategori_bahans as k')
+            ->join('bahans as b', 'b.tipe_barang', '=', 'k.id')
+            ->join('wms_bagan_akun as akun', 'akun.id', '=', 'k.coa_persediaan_id')
+            ->where('akun.kategori_akun', 'ASET')
+            ->distinct()
+            ->pluck('akun.id')
+            ->merge(AccountingSetting::where('key', AccountingSetting::PERSEDIAAN_DALAM_PERJALANAN)->pluck('coa_id'))
+            ->filter()
+            ->unique();
         $monthEnds = collect(range($months - 1, 0))->map(fn ($i) => now()->subMonths($i)->endOfMonth());
         $firstMonth = $monthEnds->first()->format('Y-m');
         $movements = JurnalDetail::query()
@@ -26,14 +37,47 @@ class ExecutiveDashboardService
         $balance = $movements->filter(fn ($nilai, $bulan) => $bulan < $firstMonth)->sum();
         $labels = [];
         $data = [];
+        $selisih_transfer = [];
+        $kurang = $this->transferShortages();
+        $dibebankan = DB::table('wms_jurnal_detail')
+            ->join('wms_jurnal', 'wms_jurnal.id', '=', 'wms_jurnal_detail.jurnal_id')
+            ->whereIn('wms_jurnal.status', Jurnal::STATUS_BERLAKU)
+            ->where('wms_jurnal.sumber_transaksi', 'TRANSFER_SELISIH')
+            ->get(['wms_jurnal.tanggal', 'wms_jurnal_detail.kredit']);
 
         foreach ($monthEnds as $monthEnd) {
             $balance += (float) ($movements->get($monthEnd->format('Y-m')) ?? 0);
+            $batas = $monthEnd->toDateString();
+            $belumSelesai = round(
+                (float) $kurang->filter(fn ($baris) => substr((string) $baris->diterima_pada, 0, 10) <= $batas)->sum('nilai')
+                - (float) $dibebankan->filter(fn ($baris) => substr((string) $baris->tanggal, 0, 10) <= $batas)->sum('kredit'),
+                2
+            );
             $labels[] = $monthEnd->translatedFormat('M Y');
-            $data[] = round((float) $balance, 2);
+            $data[] = round((float) $balance - $belumSelesai, 2);
+            $selisih_transfer[] = $belumSelesai;
         }
 
-        return compact('labels', 'data');
+        return compact('labels', 'data', 'selisih_transfer');
+    }
+
+    private function transferShortages(): Collection
+    {
+        return DB::table('detail_transfer_gudangs as d')
+            ->join('transfer_gudangs as t', 't.id', '=', 'd.transfer_gudang_id')
+            ->joinSub(
+                DB::table('alokasi_transfer_gudangs')->select('detail_transfer_gudang_id')
+                    ->selectRaw('SUM(total_nilai) nilai_kirim')
+                    ->groupBy('detail_transfer_gudang_id'),
+                'a',
+                'a.detail_transfer_gudang_id',
+                '=',
+                'd.id'
+            )
+            ->where('d.jumlah_selisih', '>', 0)
+            ->where('d.jumlah_dikirim', '>', 0)
+            ->selectRaw('t.diterima_pada, a.nilai_kirim / d.jumlah_dikirim * d.jumlah_selisih as nilai')
+            ->get();
     }
 
     public function apAgingBuckets(): array
@@ -74,17 +118,31 @@ class ExecutiveDashboardService
 
     public function topSuppliers(int $limit = 5): array
     {
-        $rows = FakturPembelian::whereNotIn('status', [FakturPembelian::VOID, FakturPembelian::PENDING_APPROVAL])
-            ->selectRaw('kode_supplier, SUM(grand_total) as total')
-            ->groupBy('kode_supplier')
-            ->orderByDesc('total')
-            ->limit($limit)
+        $faktur = FakturPembelian::whereNotIn('status', [FakturPembelian::VOID, FakturPembelian::PENDING_APPROVAL])
             ->with('supplier')
-            ->get();
+            ->get(['id', 'kode_supplier', 'sub_total', 'diskon', 'ppn', 'ppn_impor', 'ongkir', 'grand_total', 'total_pembayaran', 'sisa_tagihan']);
+        $rincian = app(RincianFakturPembelian::class)->untuk($faktur);
+
+        $rows = $faktur->groupBy('kode_supplier')->map(function ($kelompok) use ($rincian) {
+            $jumlah = fn (string $kunci) => round((float) $kelompok->sum(fn (FakturPembelian $item) => $rincian[$item->id][$kunci]), 2);
+            $total = $jumlah('total_faktur');
+            $diskon = $jumlah('diskon_susulan_penuh');
+            $retur = $jumlah('retur_penuh');
+
+            return [
+                'supplier' => $kelompok->first()->supplier->nama ?? '-',
+                'jumlah_faktur' => $kelompok->count(),
+                'total_faktur' => $total,
+                'diskon_susulan' => $diskon,
+                'retur' => $retur,
+                'bersih' => round($total - $diskon - $retur, 2),
+            ];
+        })->sortByDesc('bersih')->take($limit)->values();
 
         return [
-            'labels' => $rows->map(fn($row) => $row->supplier->nama ?? '-')->all(),
-            'data' => $rows->map(fn($row) => round((float) $row->total, 2))->all(),
+            'labels' => $rows->pluck('supplier')->all(),
+            'data' => $rows->pluck('bersih')->all(),
+            'rincian' => $rows->all(),
         ];
     }
 

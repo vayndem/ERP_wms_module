@@ -2,6 +2,9 @@
 
 namespace App\Exports;
 
+use App\Exports\Concerns\TeksBukanRumus;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use App\Exports\Concerns\HasStandardHeaderStyle;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
@@ -11,8 +14,10 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class FinancialStatementExport implements FromArray, WithHeadings, WithStyles, ShouldAutoSize
+class FinancialStatementExport extends DefaultValueBinder implements FromArray, WithHeadings, WithStyles, ShouldAutoSize, WithCustomValueBinder
 {
+    use TeksBukanRumus;
+
     use HasStandardHeaderStyle;
 
     private array $sectionLabelRows = [];

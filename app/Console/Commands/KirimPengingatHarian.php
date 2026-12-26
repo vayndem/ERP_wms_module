@@ -40,6 +40,10 @@ class KirimPengingatHarian extends Command
                 [User::ROLE_PURCHASING, User::ROLE_ACCOUNTING],
                 $this->pengingat->requestMenungguPersetujuan(),
             ],
+            'Nomor faktur pajak belum diisi' => [
+                [User::ROLE_ACCOUNTING],
+                $this->pengingat->fakturTanpaNomorPajak(20),
+            ],
             'Piutang jatuh tempo' => [
                 [User::ROLE_FINANCE, User::ROLE_ACCOUNTING],
                 $this->pengingat->piutangJatuhTempo(20),

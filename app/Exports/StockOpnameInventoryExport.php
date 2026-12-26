@@ -2,6 +2,9 @@
 
 namespace App\Exports;
 
+use App\Exports\Concerns\TeksBukanRumus;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use App\Exports\Concerns\HasStandardHeaderStyle;
 use App\Models\StokGudang;
 use App\Models\LayerPersediaan;
@@ -13,8 +16,10 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class StockOpnameInventoryExport implements FromCollection, WithHeadings, WithMapping, WithStyles, ShouldAutoSize
+class StockOpnameInventoryExport extends DefaultValueBinder implements FromCollection, WithHeadings, WithMapping, WithStyles, ShouldAutoSize, WithCustomValueBinder
 {
+    use TeksBukanRumus;
+
     use HasStandardHeaderStyle;
 
     public function __construct(private readonly bool $financial) {}

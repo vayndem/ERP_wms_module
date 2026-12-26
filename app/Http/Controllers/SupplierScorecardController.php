@@ -89,10 +89,10 @@ class SupplierScorecardController extends Controller
 
     private function rows(array $data, bool $formatted)
     {
-        $uang = fn ($nilai) => $formatted ? 'Rp ' . number_format($nilai, 0, ',', '.') : (float) $nilai;
-        $persen = fn ($nilai) => $nilai === null
+        $uang = fn ($nilai) => $formatted ? 'Rp ' . \App\Support\Rupiah::angka($nilai) : (float) $nilai;
+        $persen = fn ($nilai, int $desimal = 2) => $nilai === null
             ? ($formatted ? 'Belum ada data' : null)
-            : ($formatted ? number_format($nilai, 1, ',', '.') . '%' : (float) $nilai);
+            : ($formatted ? number_format($nilai, $desimal, ',', '.') . '%' : (float) $nilai);
 
         return $data['baris']->map(fn ($row) => [
             'supplier' => $row['supplier'],
@@ -103,7 +103,7 @@ class SupplierScorecardController extends Controller
             'rentang' => $row['lead_time_tercepat'] === null
                 ? '-'
                 : $row['lead_time_tercepat'] . ' - ' . $row['lead_time_terlama'],
-            'ketepatan' => $persen($row['ketepatan']),
+            'ketepatan' => $persen($row['ketepatan'], 1),
             'nilai_pembelian' => $uang($row['nilai_pembelian']),
             'nilai_retur' => $uang($row['nilai_retur']),
             'rasio_retur' => $persen($row['rasio_retur']),

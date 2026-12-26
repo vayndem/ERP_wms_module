@@ -172,6 +172,28 @@ class PengingatService
         ))->all());
     }
 
+    public function fakturTanpaNomorPajak(int $limit = 6): Collection
+    {
+        $awal = today()->startOfMonth();
+        $sebelum = today()->day >= 15 ? $awal : $awal->copy()->subMonthNoOverflow();
+
+        $rows = FakturPenjualan::with('pelanggan')
+            ->whereNotIn('status', [FakturPenjualan::DRAFT, FakturPenjualan::VOID])
+            ->where('is_ppn', true)
+            ->where(fn ($query) => $query->whereNull('no_faktur_pajak')->orWhere('no_faktur_pajak', ''))
+            ->whereDate('tanggal', '<', $sebelum)
+            ->orderBy('tanggal')
+            ->limit($limit)->get();
+
+        return $this->urutkan($rows->map(fn ($faktur) => $this->susun(
+            'Nomor faktur pajak belum diisi',
+            $faktur->nomor . ' · ' . ($faktur->pelanggan->nama ?? '-'),
+            $faktur->batasNomorPajak(),
+            route('faktur-penjualan.show', $faktur),
+            (float) $faktur->total_ppn,
+        ))->all());
+    }
+
     public function barangKeluarBelumKembali(int $limit = 20): Collection
     {
         $terlambat = $this->pengeluaran->terlambat();
