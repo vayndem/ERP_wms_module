@@ -42,7 +42,7 @@ class PembayaranFaktur extends Model
     ];
 
     protected $casts = [
-        'tanggal_pembayaran' => 'date',
+        'tanggal_pembayaran' => 'date:Y-m-d',
         'jumlah_pembayaran' => 'decimal:2',
         'potongan_pph' => 'decimal:2',
         'potongan_materai' => 'decimal:2',
@@ -92,7 +92,7 @@ class PembayaranFaktur extends Model
 
         $dipakai = array_key_exists('pemakaian_uang_muka_agregat', $this->attributes)
             ? (float) $this->attributes['pemakaian_uang_muka_agregat']
-            : (float) $this->pemakaianUangMuka()->sum('uang_muka_dipakai');
+            : (float) $this->pemakaianUangMuka()->lockForUpdate()->sum('uang_muka_dipakai');
 
         return round((float) $this->kelebihan_pembayaran - $dipakai, 2);
     }

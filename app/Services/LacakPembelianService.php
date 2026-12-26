@@ -9,6 +9,7 @@ use App\Models\TransferGudang;
 use App\Models\PemakaianBarangAlokasiStok;
 use App\Models\PenerimaanBarang;
 use App\Models\PenerimaanBarangDetail;
+use App\Models\ReturPembelian;
 use App\Models\ReturPembelianDetail;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,7 @@ class LacakPembelianService
     {
         $lpb->loadMissing(['details.bahan', 'details.kategori', 'gudang', 'pembelian.supplier']);
 
-        $baris = $lpb->details->map(fn (PenerimaanBarangDetail $detail) => $this->telusuriBaris($detail));
+        $baris = $lpb->details->map(fn (PenerimaanBarangDetail $detail) => $this->telusuriBaris($detail, $lpb->status === PenerimaanBarang::REVERSED));
 
         $jumlahkan = fn (string $kolom) => round($baris->sum($kolom), 2);
 
@@ -41,12 +42,13 @@ class LacakPembelianService
         ];
     }
 
-    private function telusuriBaris(PenerimaanBarangDetail $detail): array
+    private function telusuriBaris(PenerimaanBarangDetail $detail, bool $dibalik): array
     {
         $layers = $this->himpunanLayer($detail);
         $layerIds = $layers->pluck('id')->all();
 
-        $nilaiPembelian = round((float) $detail->jumlah_barang_diterima * (float) $detail->harga, 2);
+        $diterima = $dibalik ? 0.0 : (float) $detail->jumlah_barang_diterima;
+        $nilaiPembelian = round($diterima * (float) $detail->harga, 2);
         $biayaTambahan = $this->biayaTambahan($layerIds);
         $sisaStok = $this->sisaStok($layers);
         $bebanNpk = $this->bebanNpk($layerIds);
@@ -62,7 +64,7 @@ class LacakPembelianService
             'detail' => $detail,
             'bahan' => $detail->bahan,
             'kategori' => $detail->kategori,
-            'jumlah' => (float) $detail->jumlah_barang_diterima,
+            'jumlah' => $diterima,
             'harga' => (float) $detail->harga,
             'nilai_pembelian' => $nilaiPembelian,
             'biaya_tambahan' => $biayaTambahan,
@@ -188,7 +190,9 @@ class LacakPembelianService
 
     private function retur(PenerimaanBarangDetail $detail): float
     {
-        return round((float) ReturPembelianDetail::where('lpb_detail_id', $detail->id)->sum('total_harga'), 2);
+        return round((float) ReturPembelianDetail::where('lpb_detail_id', $detail->id)
+            ->whereHas('returPembelian', fn ($query) => $query->where('status', ReturPembelian::POSTED))
+            ->sum('total_harga'), 2);
     }
 
     private function sebaranGudang(Collection $layers): Collection

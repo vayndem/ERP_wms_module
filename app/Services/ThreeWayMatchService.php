@@ -33,7 +33,7 @@ class ThreeWayMatchService
                 if ($priceVariance > $priceTolerancePercent + 0.000001) {
                     $issues[] = ['type' => 'PRICE_VARIANCE', 'lpb' => $lpb->id_lpb, 'material' => $received->bahan?->nama, 'variance_percent' => round($priceVariance, 4)];
                 }
-                $receiptValue += (float) $received->jumlah_barang_diterima * (float) $received->harga;
+                $receiptValue += $received->jumlahDitagih() * (float) $received->harga;
             }
             foreach ($lpb->serviceDetails as $service) {
                 if (!$service->servicePoDetail) $issues[] = ['type' => 'MISSING_PO_LINE', 'lpb' => $lpb->id_lpb, 'material' => 'Jasa'];

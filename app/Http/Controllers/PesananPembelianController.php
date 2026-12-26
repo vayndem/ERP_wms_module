@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\DokumenTerkunci;
+use App\Services\PenjagaDokumen;
 use App\Models\PesananPembelian;
 use App\Models\Bahan;
 use App\Models\Gudang;
@@ -32,12 +34,17 @@ class PesananPembelianController extends Controller
     public function index(Request $request)
     {
         $this->authorize('viewAny', PesananPembelian::class);
+        $this->tolakSaringanBerupaDaftar($request);
 
         if ($request->ajax()) {
             $bulan = $request->input('bulan');
             $tahun = $request->input('tahun');
 
             $query = PesananPembelian::with(['supplier', 'details.bahan'])
+                ->withExists(['penerimaanBarangs as memiliki_lpb'])
+                ->denganStatusPo()
+                ->berstatusPo($request->input('status_po'))
+                ->when($request->boolean('menunggu_tagihan'), fn ($q) => $q->menungguTagihan())
                 ->when($bulan != '0' && !empty($bulan), function ($q) use ($bulan) {
                     return $q->whereMonth('tanggal', $bulan);
                 })
@@ -46,17 +53,36 @@ class PesananPembelianController extends Controller
                 });
 
             return datatables()->of($query)
+                ->whitelist(['no_po', 'tanggal', 'grand_total', 'status', 'nama', 'supplier.nama'])
+                ->orderColumn('nama', fn ($builder, $arah) => $builder->orderBy(\App\Models\Supplier::select('nama')->whereColumn((new \App\Models\Supplier)->qualifyColumn('id'), $builder->qualifyColumn('supplier_id')), $arah))
                 ->filterColumn('supplier.nama', function ($query, $keyword) {
                     $query->whereHas('supplier', function ($supplier) use ($keyword) {
                         $supplier->where('nama', 'like', "%{$keyword}%");
                     });
                 })
+                ->filterColumn('nama', function ($query, $keyword) {
+                    $query->whereHas('supplier', fn ($supplier) => $supplier->where('nama', 'like', "%{$keyword}%"));
+                })
                 ->addColumn('nama', function ($row) {
                     return $row->supplier->nama ?? '-';
                 })
+                ->filterColumn('grand_total', function ($query, $keyword) {
+                    $angka = \App\Models\FakturPembelian::angkaDariCari($keyword);
+                    $angka === null ? $query->whereRaw('0 = 1') : $query->where('grand_total', 'like', "%{$angka}%");
+                })
+                ->filterColumn('status', function ($query, $keyword) {
+                    $cocok = collect(PesananPembelian::STATUS_PO)->filter(fn (string $label) => str_contains(mb_strtolower($label), mb_strtolower($keyword)))->keys();
+                    $cocok->isEmpty()
+                        ? $query->whereRaw('0 = 1')
+                        : $query->where(fn ($pilihan) => $cocok->each(fn (string $kode) => $pilihan->orWhere(fn ($satu) => $satu->berstatusPo($kode))));
+                })
+                ->addColumn('status_po_label', fn ($row) => $row->status_po_label)
+                ->editColumn('menunggu_tagihan', fn ($row) => (bool) $row->menunggu_tagihan)
                 ->addColumn('kunci', function ($row) {
                     return $row->kunci;
                 })
+                ->addColumn('can_update', fn($row) => $request->user()->can('update', $row) && $row->bisaDiubah())
+                ->addColumn('can_delete', fn($row) => $request->user()->can('delete', $row) && $row->bisaDihapus())
                 ->make(true);
         }
 
@@ -68,10 +94,14 @@ class PesananPembelianController extends Controller
     public function reportPdf(Request $request)
     {
         $this->authorize('viewAny', PesananPembelian::class);
+        $this->tolakSaringanBerupaDaftar($request, ['search']);
 
         $filters = collect($request->input('filters', []))->filter(fn($value) => $value !== '');
         $search = trim((string) $request->input('search', ''));
         $query = PesananPembelian::with('supplier')
+            ->denganStatusPo()
+            ->berstatusPo($request->input('status_po'))
+            ->when($request->boolean('menunggu_tagihan'), fn($q) => $q->menungguTagihan())
             ->when($request->filled('bulan') && $request->bulan !== '0', fn($q) => $q->whereMonth('tanggal', $request->bulan))
             ->when($request->filled('tahun'), fn($q) => $q->whereYear('tanggal', $request->tahun))
             ->latest('tanggal');
@@ -94,10 +124,14 @@ class PesananPembelianController extends Controller
 
         $rows = $query->limit(5000)->get()->map(fn($row) => [
             'no_po' => $row->no_po,
-            'tanggal' => $row->tanggal,
+            'tanggal' => $row->tanggal ? \Carbon\Carbon::parse($row->tanggal)->format('d-m-Y') : '-',
             'nama' => $row->supplier->nama ?? '-',
-            'grand_total' => 'Rp ' . number_format($row->grand_total, 0, ',', '.'),
-            'status' => $row->status === PesananPembelian::CLOSED ? 'Closed' : 'Open',
+            'total_exclude' => 'Rp ' . \App\Support\Rupiah::angka((float) $row->total_exclude),
+            'total_ppn' => 'Rp ' . \App\Support\Rupiah::angka((float) $row->total_ppn),
+            'diskon' => 'Rp ' . \App\Support\Rupiah::angka((float) $row->diskon),
+            'ongkir' => 'Rp ' . \App\Support\Rupiah::angka((float) $row->ongkir),
+            'grand_total' => 'Rp ' . \App\Support\Rupiah::angka($row->grand_total),
+            'status' => $row->status_po_label,
         ]);
 
         return Pdf::loadView('reports.table-pdf', [
@@ -106,6 +140,10 @@ class PesananPembelianController extends Controller
                 ['key' => 'no_po', 'label' => 'No PO', 'align' => 'left'],
                 ['key' => 'tanggal', 'label' => 'Tanggal', 'align' => 'left'],
                 ['key' => 'nama', 'label' => 'Supplier', 'align' => 'left'],
+                ['key' => 'total_exclude', 'label' => 'Subtotal', 'align' => 'right'],
+                ['key' => 'total_ppn', 'label' => 'PPN', 'align' => 'right'],
+                ['key' => 'diskon', 'label' => 'Diskon', 'align' => 'right'],
+                ['key' => 'ongkir', 'label' => 'Ongkir', 'align' => 'right'],
                 ['key' => 'grand_total', 'label' => 'Grand Total', 'align' => 'right'],
                 ['key' => 'status', 'label' => 'Status', 'align' => 'left'],
             ],
@@ -119,10 +157,14 @@ class PesananPembelianController extends Controller
     public function reportExcel(Request $request)
     {
         $this->authorize('viewAny', PesananPembelian::class);
+        $this->tolakSaringanBerupaDaftar($request, ['search']);
 
         $filters = collect($request->input('filters', []))->filter(fn($value) => $value !== '');
         $search = trim((string) $request->input('search', ''));
         $query = PesananPembelian::with('supplier')
+            ->denganStatusPo()
+            ->berstatusPo($request->input('status_po'))
+            ->when($request->boolean('menunggu_tagihan'), fn($q) => $q->menungguTagihan())
             ->when($request->filled('bulan') && $request->bulan !== '0', fn($q) => $q->whereMonth('tanggal', $request->bulan))
             ->when($request->filled('tahun'), fn($q) => $q->whereYear('tanggal', $request->tahun))
             ->latest('tanggal');
@@ -145,17 +187,25 @@ class PesananPembelianController extends Controller
 
         $rows = $query->limit(5000)->get()->map(fn($row) => [
             'no_po' => $row->no_po,
-            'tanggal' => $row->tanggal,
+            'tanggal' => $row->tanggal ? \Carbon\Carbon::parse($row->tanggal)->format('d-m-Y') : '-',
             'nama' => $row->supplier->nama ?? '-',
+            'total_exclude' => (float) $row->total_exclude,
+            'total_ppn' => (float) $row->total_ppn,
+            'diskon' => (float) $row->diskon,
+            'ongkir' => (float) $row->ongkir,
             'grand_total' => (float) $row->grand_total,
-            'status' => $row->status === PesananPembelian::CLOSED ? 'Closed' : 'Open',
+            'status' => $row->status_po_label,
         ]);
 
         $columns = [
             ['key' => 'no_po', 'label' => 'No PO'],
             ['key' => 'tanggal', 'label' => 'Tanggal'],
             ['key' => 'nama', 'label' => 'Supplier'],
-            ['key' => 'grand_total', 'label' => 'Grand Total'],
+            ['key' => 'total_exclude', 'label' => 'Subtotal'],
+                ['key' => 'total_ppn', 'label' => 'PPN'],
+                ['key' => 'diskon', 'label' => 'Diskon'],
+                ['key' => 'ongkir', 'label' => 'Ongkir'],
+                ['key' => 'grand_total', 'label' => 'Grand Total'],
             ['key' => 'status', 'label' => 'Status'],
         ];
 
@@ -248,17 +298,23 @@ class PesananPembelianController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($pembelian, $validated) {
-            if ((int) $pembelian->gudang_id !== (int) $validated['gudang_id'] && $pembelian->details->sum('diterima') > 0) {
-                abort(422, 'Gudang tujuan tidak dapat diubah setelah PO memiliki penerimaan.');
+            $terkunci = PenjagaDokumen::kunci($pembelian, fn(PesananPembelian $d) => $d->bisaDiubah(), 'PO yang sudah ditutup tidak bisa diubah.');
+            $lama = $terkunci->details()->lockForUpdate()->orderBy('id')->get();
+
+            if ($terkunci->setRelation('details', $lama)->sudahAdaBarangDatang()) {
+                DokumenTerkunci::jika((int) $terkunci->gudang_id !== (int) $validated['gudang_id'], 'Gudang tujuan tidak dapat diubah setelah PO memiliki penerimaan.');
+                DokumenTerkunci::jika((int) $terkunci->supplier_id !== (int) $validated['supplier_id'], 'Supplier tidak dapat diubah setelah PO memiliki penerimaan.');
             }
+
+            $pasangan = $this->pasangkanBaris($lama, $validated['details']);
             $this->archiveHistoryIfNeeded($pembelian);
 
-            $oldReqDetails = $pembelian->details->pluck('request_detail_id')->filter()->unique();
+            $reqIds = $lama->pluck('request_detail_id')->filter()->unique();
 
-            foreach ($pembelian->details as $oldDetail) {
-                if ($oldDetail->bahan_id) {
-                    Bahan::where('id', $oldDetail->bahan_id)->decrement('planning', $oldDetail->jumlah);
-                    $this->stokGudang->kurangiPesanan((int) $pembelian->gudang_id, (int) $oldDetail->bahan_id, max(0, (float) $oldDetail->jumlah - (float) $oldDetail->diterima));
+            foreach ($lama as $baris) {
+                if ($baris->bahan_id) {
+                    Bahan::where('id', $baris->bahan_id)->decrement('planning', $baris->jumlah);
+                    $this->stokGudang->kurangiPesanan((int) $terkunci->gudang_id, (int) $baris->bahan_id, max(0, (float) $baris->jumlah - (float) $baris->diterima));
                 }
             }
 
@@ -278,15 +334,14 @@ class PesananPembelianController extends Controller
                 'input_label'     => $validated['input_label'] ?? 'Freight Handling',
             ]);
 
-            $pembelian->details()->delete();
+            foreach ($lama->whereNotIn('id', collect($pasangan)->filter()->pluck('id')) as $baris) {
+                $baris->delete();
+            }
 
-            $newReqDetails = collect();
-
-            foreach ($validated['details'] as $item) {
+            foreach ($validated['details'] as $urutan => $item) {
                 $subExclude = $item['jumlah'] * $item['harga'];
                 $subPpn = round(($subExclude * $ppnPercent) / 100, 2);
-
-                $pembelian->details()->create([
+                $atribut = [
                     'bahan_id'          => $item['bahan_id'],
                     'jumlah'            => $item['jumlah'],
                     'harga'             => $item['harga'],
@@ -294,28 +349,29 @@ class PesananPembelianController extends Controller
                     'ppn'               => $subPpn,
                     'include'           => $subExclude + $subPpn,
                     'request_detail_id' => $item['request_detail_id'] ?? null,
-                    'jenis'             => 0,
-                ]);
+                ];
+
+                $baris = $pasangan[$urutan];
+                $baris ? $baris->update($atribut) : $pembelian->details()->create($atribut + ['jenis' => 0]);
 
                 if (!empty($item['bahan_id'])) {
                     Bahan::where('id', $item['bahan_id'])->increment('planning', $item['jumlah']);
-                    $this->stokGudang->tambahPesanan((int) $validated['gudang_id'], (int) $item['bahan_id'], (float) $item['jumlah']);
+                    $this->stokGudang->tambahPesanan((int) $validated['gudang_id'], (int) $item['bahan_id'], max(0, (float) $item['jumlah'] - (float) ($baris->diterima ?? 0)));
                 }
 
                 if (!empty($item['request_detail_id'])) {
-                    $newReqDetails->push($item['request_detail_id']);
+                    $reqIds->push($item['request_detail_id']);
                 }
             }
 
-            $affectedReqDetails = $oldReqDetails->merge($newReqDetails)->unique();
-            foreach ($affectedReqDetails as $reqId) {
+            foreach ($reqIds->unique() as $reqId) {
                 $reqDetail = RequestDetail::find($reqId);
                 if ($reqDetail) {
                     $this->fulfillment->syncRealisasi($reqDetail);
                 }
             }
 
-            $this->recalculatePembelianTotals($pembelian);
+            $this->recalculatePembelianTotals($pembelian->unsetRelation('details'));
         });
 
         return response()->json([
@@ -325,12 +381,44 @@ class PesananPembelianController extends Controller
         ]);
     }
 
+    private function pasangkanBaris($lama, array $baru): array
+    {
+        $sisa = $lama->keyBy('id');
+        $pasangan = [];
+
+        foreach ($baru as $urutan => $item) {
+            $kandidat = $sisa->filter(fn($baris) => (int) $baris->bahan_id === (int) ($item['bahan_id'] ?? 0));
+            $cocok = $kandidat->first(fn($baris) => (int) $baris->request_detail_id === (int) ($item['request_detail_id'] ?? 0))
+                ?? $kandidat->first();
+            $pasangan[$urutan] = $cocok;
+
+            if (!$cocok) {
+                continue;
+            }
+
+            $sisa->forget($cocok->id);
+            $diterima = (float) $cocok->diterima;
+
+            if ($diterima <= 0) {
+                continue;
+            }
+
+            DokumenTerkunci::jika((float) $item['jumlah'] + 0.000001 < min($diterima, (float) $cocok->jumlah), 'Jumlah tidak boleh di bawah barang yang sudah diterima.');
+            DokumenTerkunci::jika(abs((float) $item['harga'] - (float) $cocok->harga) > 0.005, 'Harga barang yang sudah diterima tidak bisa diubah.');
+        }
+
+        DokumenTerkunci::jika($sisa->contains(fn($baris) => (float) $baris->diterima > 0), 'Baris yang barangnya sudah diterima tidak bisa dihapus atau diganti.');
+
+        return $pasangan;
+    }
+
     public function destroy($no_po)
     {
         $pembelian = PesananPembelian::where('no_po', $no_po)->with('details')->firstOrFail();
         $this->authorize('delete', $pembelian);
 
         DB::transaction(function () use ($pembelian) {
+            PenjagaDokumen::kunci($pembelian, fn(PesananPembelian $d) => $d->bisaDihapus(), 'PO yang barangnya sudah datang atau sudah ditutup tidak bisa dihapus.');
             $reqDetails = $pembelian->details->pluck('request_detail_id')->filter()->unique();
 
             foreach ($pembelian->details as $detail) {
@@ -370,6 +458,8 @@ class PesananPembelianController extends Controller
         }
 
         DB::transaction(function () use ($pembelian) {
+            PenjagaDokumen::kunci($pembelian, fn(PesananPembelian $d) => $d->status !== PesananPembelian::CLOSED, 'PO sudah dalam status tertutup (Closed).');
+            $pembelian->load('details');
             $pembelian->update(['status' => PesananPembelian::CLOSED]);
 
             foreach ($pembelian->details as $detail) {
@@ -389,7 +479,7 @@ class PesananPembelianController extends Controller
 
     public function cetak($no_po)
     {
-        $pembelian = PesananPembelian::where('no_po', $no_po)->with(['supplier', 'details'])->firstOrFail();
+        $pembelian = PesananPembelian::where('no_po', $no_po)->with(['supplier', 'gudang', 'details.bahan'])->firstOrFail();
         $this->authorize('view', $pembelian);
 
         $pembelian->increment('cetak');
@@ -398,14 +488,39 @@ class PesananPembelianController extends Controller
         $pdf->setPrintHeader(false);
         $pdf->SetMargins(10, 10, 10);
         $pdf->AddPage();
-
-        $html = '<h2 align="center">PURCHASE ORDER (PO)</h2>';
-        $html .= '<p><b>No PO:</b> ' . $pembelian->no_po . '<br><b>Supplier:</b> ' . ($pembelian->supplier->nama ?? '-') . '</p>';
-
-        $pdf->writeHTML($html, true, false, true, false, '');
+        $pdf->writeHTML($this->htmlCetak($pembelian), true, false, true, false, '');
 
         return response($pdf->Output('PO-' . $pembelian->no_po . '.pdf', 'I'))
             ->header('Content-Type', 'application/pdf');
+    }
+
+    private function htmlCetak(PesananPembelian $pembelian): string
+    {
+        $angka = fn ($nilai, int $desimal = 2) => number_format((float) $nilai, $desimal, ',', '.');
+        $jumlah = fn ($nilai) => rtrim(rtrim($angka($nilai, 6), '0'), ',');
+
+        $baris = $pembelian->details->values()->map(fn ($detail, $urutan) => '<tr>'
+            . '<td width="6%">' . ($urutan + 1) . '</td>'
+            . '<td width="40%">' . e($detail->bahan?->nama ?? '-') . '</td>'
+            . '<td width="14%" align="right">' . $jumlah($detail->jumlah) . '</td>'
+            . '<td width="18%" align="right">' . $angka($detail->harga) . '</td>'
+            . '<td width="22%" align="right">' . $angka($detail->exclude ?? $detail->jumlah * $detail->harga) . '</td>'
+            . '</tr>')->implode('');
+
+        return '<h2 align="center">PURCHASE ORDER (PO)</h2>'
+            . '<p><b>No PO:</b> ' . e($pembelian->no_po)
+            . '<br><b>Tanggal:</b> ' . \Carbon\Carbon::parse($pembelian->tanggal)->format('d-m-Y')
+            . '<br><b>Supplier:</b> ' . e($pembelian->supplier?->nama ?? '-')
+            . '<br><b>Gudang tujuan:</b> ' . e($pembelian->gudang?->nama ?? '-') . '</p>'
+            . '<table border="1" cellpadding="4">'
+            . '<tr style="font-weight:bold"><td width="6%">No</td><td width="40%">Barang</td><td width="14%" align="right">Jumlah</td><td width="18%" align="right">Harga</td><td width="22%" align="right">Subtotal (Rp)</td></tr>'
+            . $baris
+            . '<tr><td width="78%" colspan="4" align="right">DPP</td><td width="22%" align="right">' . $angka($pembelian->details->sum('exclude')) . '</td></tr>'
+            . '<tr><td width="78%" colspan="4" align="right">PPN</td><td width="22%" align="right">' . $angka($pembelian->details->sum('ppn')) . '</td></tr>'
+            . ((float) $pembelian->diskon > 0 ? '<tr><td width="78%" colspan="4" align="right">Diskon</td><td width="22%" align="right">-' . $angka($pembelian->diskon) . '</td></tr>' : '')
+            . ((float) $pembelian->ongkir > 0 ? '<tr><td width="78%" colspan="4" align="right">' . e($pembelian->inputlabel) . '</td><td width="22%" align="right">' . $angka($pembelian->ongkir) . '</td></tr>' : '')
+            . '<tr style="font-weight:bold"><td width="78%" colspan="4" align="right">Grand Total</td><td width="22%" align="right">' . $angka($pembelian->grand_total) . '</td></tr>'
+            . '</table>';
     }
 
     private function archiveHistoryIfNeeded(PesananPembelian $pembelian): void
@@ -471,5 +586,12 @@ class PesananPembelianController extends Controller
         }
 
         $pembelian->update(['cetak_ulang' => 1]);
+    }
+
+    private function tolakSaringanBerupaDaftar(Request $request, array $tambahan = []): void
+    {
+        foreach (['status_po', 'bulan', 'tahun', ...$tambahan] as $saringan) {
+            abort_if(is_array($request->input($saringan)), 422, "Saringan {$saringan} tidak dikenal.");
+        }
     }
 }

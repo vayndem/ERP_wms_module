@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PenjagaDokumen;
 use App\Http\Requests\StorePesananJasaRequest;
 use App\Models\PesananJasa;
 use App\Models\Aset;
@@ -35,7 +36,7 @@ class PesananJasaController extends Controller
     public function reportPdf(Request $request)
     {
         $this->authorize('viewAny', PesananJasa::class);
-        $rows = PesananJasa::with('supplier')->withSum('serviceDetails', 'subtotal')->when($request->filled('q'), fn($q) => $q->where('no_po', 'like', '%' . $request->q . '%'))->get()->map(fn($po) => ['number' => $po->no_po, 'date' => $po->tanggal, 'supplier' => $po->supplier->nama, 'amount' => 'Rp ' . number_format($po->service_details_sum_subtotal, 0, ',', '.')]);
+        $rows = PesananJasa::with('supplier')->withSum('serviceDetails', 'subtotal')->when($request->filled('q'), fn($q) => $q->where('no_po', 'like', '%' . $request->q . '%'))->get()->map(fn($po) => ['number' => $po->no_po, 'date' => $po->tanggal, 'supplier' => $po->supplier->nama, 'amount' => 'Rp ' . \App\Support\Rupiah::angka($po->service_details_sum_subtotal)]);
         return Pdf::loadView('reports.table-pdf', ['title' => 'Daftar PO Jasa', 'columns' => [['key' => 'number', 'label' => 'No PO'], ['key' => 'date', 'label' => 'Tanggal'], ['key' => 'supplier', 'label' => 'Supplier'], ['key' => 'amount', 'label' => 'Nilai', 'align' => 'right']], 'rows' => $rows, 'search' => $request->q, 'filters' => collect(), 'generatedAt' => now()])->setPaper('a4', 'landscape')->stream('po-jasa.pdf');
     }
 
@@ -95,6 +96,7 @@ class PesananJasaController extends Controller
             $items = $data['items'];
             unset($data['items']);
             $subtotal = collect($items)->sum(fn($x) => (float)$x['quantity'] * (float)$x['unit_price']);
+            $this->kunciBelumDiterima($servicePurchase);
             $servicePurchase->update($data + ['total_exclude' => $subtotal, 'total_include' => $subtotal, 'grand_total' => $subtotal]);
             $servicePurchase->serviceDetails()->delete();
             foreach ($items as $item) {
@@ -111,9 +113,17 @@ class PesananJasaController extends Controller
     public function destroy(PesananJasa $servicePurchase)
     {
         $this->authorize('delete', $servicePurchase);
-        $servicePurchase->delete();
+        DB::transaction(function () use ($servicePurchase) {
+            $this->kunciBelumDiterima($servicePurchase);
+            $servicePurchase->delete();
+        });
         return redirect()->route('pesanan-jasa.index')->with('success', 'PO jasa dihapus.');
     }
+    private function kunciBelumDiterima(PesananJasa $po): void
+    {
+        PenjagaDokumen::kunci($po, fn(PesananJasa $d) => !$d->lpbs()->exists(), 'PO jasa yang pekerjaannya sudah diterima tidak bisa diubah atau dihapus.');
+    }
+
     private function formData(): array
     {
         return [

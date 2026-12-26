@@ -20,6 +20,7 @@ class SupplierController extends Controller
             $query = Supplier::query();
 
             return datatables()->of($query)
+                ->whitelist(['nama', 'alamat', 'npwp', 'telp', 'up', 'pembayaran'])
                 ->addColumn('can_update', function ($row) use ($request) {
                     return $request->user()->can('update', $row);
                 })
@@ -40,6 +41,7 @@ class SupplierController extends Controller
             $query = Supplier::query();
 
             return datatables()->of($query)
+                ->whitelist(['nama', 'alamat', 'npwp', 'telp', 'up', 'pembayaran'])
                 ->addColumn('aksi', function ($row) {
                     return '<button type="button" class="btn btn-sm btn-success btn-pilih-supplier" 
                         data-id="' . $row->id . '" 

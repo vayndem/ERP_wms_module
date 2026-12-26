@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
 use App\Http\Requests\StorePenerimaanJasaRequest;
 use App\Http\Requests\CancelPenerimaanJasaRequest;
 use App\Models\PenerimaanBarang;
@@ -11,7 +12,6 @@ use App\Models\PesananJasaDetail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Services\DocumentNumberService;
 use App\Exports\GenericTableExport;
@@ -48,7 +48,7 @@ class PenerimaanJasaController extends Controller
                 'supplier' => $b->pembelian->supplier->nama,
                 'status' => $b->status === PenerimaanBarang::CANCELLED ? 'Dibatalkan' : ($b->invoiceReceipts->isNotEmpty() ? 'Selesai / Sudah Invoice' : 'Sedang Dikerjakan'),
             ];
-            if ($financial) $row['amount'] = 'Rp ' . number_format($b->service_details_sum_amount, 0, ',', '.');
+            if ($financial) $row['amount'] = 'Rp ' . \App\Support\Rupiah::angka($b->service_details_sum_amount);
             return $row;
         });
         $columns = [['key' => 'number', 'label' => 'No BAP'], ['key' => 'date', 'label' => 'Tanggal'], ['key' => 'po', 'label' => 'PO Jasa'], ['key' => 'supplier', 'label' => 'Supplier']];
@@ -112,12 +112,12 @@ class PenerimaanJasaController extends Controller
             ]);
             foreach ($data['items'] as $item) {
                 $poDetail = PesananJasaDetail::with('category')->lockForUpdate()->findOrFail($item['service_po_detail_id']);
-                if ($poDetail->pembelian_id !== $po->id) throw new RuntimeException('Detail jasa bukan bagian dari PO yang dipilih.');
+                if ($poDetail->pembelian_id !== $po->id) throw new AturanBisnis('Detail jasa bukan bagian dari PO yang dipilih.');
                 $hasActiveBap = $poDetail->bapDetails()
                     ->whereHas('lpb', fn($query) => $query->where('status', PenerimaanBarang::POSTED))
                     ->exists();
                 if ((float) $poDetail->accepted_amount > .01 || $hasActiveBap) {
-                    throw new RuntimeException("Pekerjaan {$poDetail->description} sudah mempunyai BAP.");
+                    throw new AturanBisnis("Pekerjaan {$poDetail->description} sudah mempunyai BAP.");
                 }
                 $detail = $bap->serviceDetails()->create(
                     collect($item)->except('allocations')->all() + ['id_kategori' => $poDetail->id_kategori]
