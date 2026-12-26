@@ -25,7 +25,7 @@
                     { data: 'status' }, { data: 'operator' }, { data: 'aksi', orderable: false, searchable: false },
                 ],
             })">
-            <div class="flex flex-wrap items-end gap-3 border-b border-base-300 bg-base-200/40 p-4">
+            <div class="wms-bilah">
                 <label class="form-control w-full max-w-xs">
                     <span class="label-text font-semibold text-xs uppercase">Filter Status</span>
                     <select class="select select-bordered select-sm mt-1" x-model="extraParams.status">
@@ -35,16 +35,18 @@
                         <option value="REVERSED">Reversed</option>
                     </select>
                 </label>
-                <label class="input input-bordered flex w-full max-w-xs items-center gap-2">
-                    <i class="fa-solid fa-magnifying-glass text-base-content/40"></i>
-                    <input type="search" class="grow" placeholder="Cari NPK..." x-model="search">
-                </label>
-                <a :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-bilah-alat">
+                    <label class="input input-bordered flex w-full max-w-xs items-center gap-2">
+                        <i class="fa-solid fa-magnifying-glass text-base-content/40"></i>
+                        <input type="search" class="grow" placeholder="Cari NPK..." x-model="search">
+                    </label>
+                    <div class="wms-ekspor">
+                        <a aria-label="Unduh PDF" :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                            <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                        <a aria-label="Unduh Excel" :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                            <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                    </div>
+                </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -66,23 +68,12 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="loading">
-                            <tr>
-                                <td colspan="10" class="py-6 text-center text-base-content/50">
-                                    <span class="loading loading-spinner loading-sm"></span> Memuat data...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!loading && rows.length === 0">
-                            <tr>
-                                <td colspan="10" class="py-6 text-center text-base-content/50">Data tidak ditemukan</td>
-                            </tr>
-                        </template>
+                        @include('partials.tabel-status', ['kolom' => 10])
                         <template x-for="row in rows" :key="row.id">
                             <tr>
                                 <td class="font-bold text-primary" x-text="row.kode"></td>
                                 <td x-text="row.kode_datapesanan || '-'"></td>
-                                <td x-text="row.tanggal"></td>
+                                <td x-text="formatTanggal(row.tanggal)"></td>
                                 <td class="font-semibold" x-text="row.nama_barang"></td>
                                 <td class="text-center font-bold text-primary" x-text="row.jumlah_display"></td>
                                 @if ($financial)
@@ -97,14 +88,10 @@
                                 <td x-text="row.operator || '-'"></td>
                                 <td class="text-center">
                                     <div class="flex items-center justify-center gap-1">
-                                        <button type="button" x-show="row.can_update" class="btn btn-outline btn-info btn-sm"
-                                            @click="openAjaxModal(`{{ url('pemakaian-barang') }}/${row.id}/edit`)">
-                                            <i class="fa-solid fa-pen-to-square"></i>
-                                        </button>
-                                        <button type="button" x-show="row.can_delete" class="btn btn-outline btn-error btn-sm"
-                                            @click="AppAlert.confirm('Hapus draft pengeluaran barang ini?').then(r => { if (r.isConfirmed) fetch(`{{ url('pemakaian-barang') }}/${row.id}`, { method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } }).then(r => r.json()).then(d => { AppAlert.auto(d); fetchData(); }).catch(() => AppAlert.error('Gagal menghapus data.')) })">
-                                            <i class="fa-solid fa-trash"></i>
-                                        </button>
+                                        <button type="button" x-show="row.can_update" class="btn btn-outline btn-info btn-sm wms-ikon"
+                                            @click="openAjaxModal(`{{ url('pemakaian-barang') }}/${row.id}/edit`)" data-tip="Ubah" aria-label="Ubah"><i class="ri-pencil-line" aria-hidden="true"></i></button>
+                                        <button type="button" x-show="row.can_delete" class="btn btn-outline btn-error btn-sm wms-ikon"
+                                            @click="jalankan('hapus:' + row.id, () => AppAlert.confirm('Hapus draft pengeluaran barang ini?').then(r => { if (r.isConfirmed) return fetch(`{{ url('pemakaian-barang') }}/${row.id}`, { method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } }).then(r => r.json()).then(d => { AppAlert.auto(d); fetchData(); }).catch(() => AppAlert.error('Gagal menghapus data.')) }))" :disabled="sibuk !== null" :aria-busy="(sibuk === 'hapus:' + row.id).toString()" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i><span class="loading loading-spinner loading-xs" aria-hidden="true" x-show="sibuk === 'hapus:' + row.id"></span></button>
                                         <span x-show="!row.can_update && !row.can_delete">-</span>
                                     </div>
                                 </td>

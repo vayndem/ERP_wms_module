@@ -74,9 +74,7 @@
                                             <input type="hidden" name="kelas_abc" value="{{ $kelas['kelas'] }}">
                                             <input type="date" name="cutoff_at" value="{{ today()->toDateString() }}"
                                                 class="input input-bordered input-sm w-36" required>
-                                            <button type="submit" class="btn btn-primary btn-sm">
-                                                <i class="fa-solid fa-play"></i> Mulai
-                                            </button>
+                                            <button type="submit" class="btn btn-primary btn-sm wms-ikon" data-tip="Mulai" aria-label="Mulai"><i class="ri-play-line" aria-hidden="true"></i></button>
                                         </form>
                                     </td>
                                 </tr>

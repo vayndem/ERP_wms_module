@@ -22,7 +22,7 @@
         @endif
 
         <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
-            <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card min-w-0 border border-base-300 bg-base-100 shadow-sm">
                 <div class="border-b border-base-300 p-4">
                     <h5 class="font-bold"><i class="fa-solid fa-cubes text-primary"></i> Definisi Kit Baru</h5>
                 </div>
@@ -48,7 +48,7 @@
                         </div>
                         <div class="form-control">
                             <label class="label"><span class="label-text font-semibold">Jumlah Hasil per Rakitan</span></label>
-                            <input type="number" step="0.000001" name="jumlah_hasil" class="input input-bordered input-sm" value="{{ old('jumlah_hasil', 1) }}" required>
+                            <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" name="jumlah_hasil" class="input input-bordered input-sm" value="{{ old('jumlah_hasil', 1) }}" required>
                         </div>
                     </div>
 
@@ -62,13 +62,13 @@
                         <div class="space-y-2">
                             <template x-for="(baris, index) in komponen" :key="index">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <select :name="`komponen[${index}][bahan_id]`" class="select select-bordered select-sm flex-1" required>
+                                    <select :name="`komponen[${index}][bahan_id]`" class="select select-bordered select-sm w-full min-w-0 sm:w-auto sm:flex-1" required>
                                         <option value="">Pilih komponen...</option>
                                         @foreach ($bahans as $bahan)
                                             <option value="{{ $bahan->id }}">{{ $bahan->nama }}</option>
                                         @endforeach
                                     </select>
-                                    <input type="number" step="0.000001" :name="`komponen[${index}][jumlah]`" x-model="baris.jumlah"
+                                    <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" :name="`komponen[${index}][jumlah]`" x-model="baris.jumlah"
                                         class="input input-bordered input-sm w-28" required>
                                     <button type="button" class="btn btn-ghost btn-sm btn-square text-error"
                                         x-show="komponen.length > 1" @click="komponen.splice(index, 1)">
@@ -85,7 +85,7 @@
                 </form>
             </div>
 
-            <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card min-w-0 border border-base-300 bg-base-100 shadow-sm">
                 <div class="border-b border-base-300 p-4">
                     <h5 class="font-bold"><i class="fa-solid fa-screwdriver-wrench text-primary"></i> Daftar Kit</h5>
                 </div>
@@ -120,7 +120,7 @@
                                     <option value="URAI">Urai</option>
                                 </select>
                                 <input type="date" name="tanggal" value="{{ today()->toDateString() }}" class="input input-bordered input-xs w-32" required>
-                                <input type="number" step="0.000001" name="jumlah_kit" value="1" class="input input-bordered input-xs w-24" required>
+                                <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" name="jumlah_kit" value="1" class="input input-bordered input-xs w-24" required>
                                 <button type="submit" class="btn btn-primary btn-xs"><i class="fa-solid fa-play"></i> Jalankan</button>
                             </form>
                         </div>
@@ -140,7 +140,7 @@
                     <thead>
                         <tr>
                             <th>Nomor</th><th>Kit</th><th>Gudang</th><th>Jenis</th>
-                            <th>Tanggal</th><th class="text-end">Jumlah</th><th class="text-end">Nilai</th><th>Status</th>
+                            <th>Tanggal</th><th class="text-end">Jumlah</th>@can('lihatHarga')<th class="text-end">Nilai</th>@endcan<th>Status</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -149,14 +149,14 @@
                                 <td class="font-semibold">{{ $row->nomor }}</td>
                                 <td>{{ $row->kit->nama ?? '-' }}</td>
                                 <td>{{ $row->gudang->nama ?? '-' }}</td>
-                                <td><span class="badge badge-ghost badge-sm">{{ $row->jenis }}</span></td>
+                                <td><span class="badge badge-ghost badge-sm"><x-kode :nilai="$row->jenis" /></span></td>
                                 <td>{{ optional($row->tanggal)->format('d-m-Y') }}</td>
                                 <td class="text-end">{{ rtrim(rtrim(number_format((float) $row->jumlah_kit, 4, ',', '.'), '0'), ',') }}</td>
-                                <td class="text-end">{{ number_format((float) $row->nilai_total, 2, ',', '.') }}</td>
-                                <td><span class="badge badge-sm {{ $row->status === 'POSTED' ? 'badge-success' : 'badge-ghost' }}">{{ $row->status }}</span></td>
+                                @can('lihatHarga')<td class="text-end">{{ number_format((float) $row->nilai_total, 2, ',', '.') }}</td>@endcan
+                                <td><span class="badge badge-sm {{ $row->status === 'POSTED' ? 'badge-success' : 'badge-ghost' }}"><x-kode :nilai="$row->status" /></span></td>
                             </tr>
                         @empty
-                            <tr><td colspan="8" class="py-6 text-center text-base-content/50">Belum ada perakitan.</td></tr>
+                            <tr><td colspan="{{ auth()->user()->can('lihatHarga') ? 8 : 7 }}" class="py-6 text-center text-base-content/50">Belum ada perakitan.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

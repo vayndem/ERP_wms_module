@@ -73,7 +73,7 @@
                                     <span class="label-text font-semibold">Jumlah disetujui</span>
                                 </label>
                                 <div class="join w-full">
-                                    <input id="approved-{{ $item->id }}" type="number" step="any" min="0"
+                                    <input id="approved-{{ $item->id }}" type="number" data-money-input data-quantity data-decimals="6" step="any" min="0"
                                         max="{{ $item->jumlah_minta }}" name="items[{{ $item->id }}][jumlah_acc]"
                                         value="{{ old("items.{$item->id}.jumlah_acc", $item->jumlah_minta) }}"
                                         class="input input-bordered join-item flex-1" required>

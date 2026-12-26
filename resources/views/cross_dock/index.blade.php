@@ -72,9 +72,9 @@
                                         @csrf
                                         <input type="hidden" name="penerimaan_barang_detail_id" value="{{ $baris['penerimaan_barang_detail_id'] }}">
                                         <input type="hidden" name="pesanan_penjualan_detail_id" value="{{ $baris['pesanan_penjualan_detail_id'] }}">
-                                        <input type="number" step="0.000001" name="jumlah" value="{{ $baris['usul'] }}"
+                                        <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" name="jumlah" value="{{ $baris['usul'] }}"
                                             class="input input-bordered input-xs w-28" required>
-                                        <button type="submit" class="btn btn-primary btn-xs">Kunci</button>
+                                        <button type="submit" class="btn btn-primary btn-xs wms-ikon" data-tip="Kunci" aria-label="Kunci"><i class="ri-lock-line" aria-hidden="true"></i></button>
                                     </form>
                                 </td>
                             </tr>
@@ -123,7 +123,7 @@
                                 <td class="text-end">{{ rtrim(rtrim(number_format($baris->jumlah, 4, ',', '.'), '0'), ',') }}</td>
                                 <td>
                                     <span class="badge badge-sm {{ $baris->status === 'DIKIRIM' ? 'badge-success' : ($baris->status === 'DIBATALKAN' ? 'badge-ghost' : 'badge-warning') }}">
-                                        {{ $baris->status }}
+                                        <x-kode :nilai="$baris->status" />
                                     </span>
                                 </td>
                                 <td class="text-end">
@@ -131,7 +131,7 @@
                                         <form method="POST" action="{{ route('cross-dock.batalkan', $baris) }}"
                                             x-data @submit.prevent="AppAlert.confirm('Batalkan cross dock {{ $baris->nomor }} dan lepas reservasinya?').then(r => r.isConfirmed && $el.submit())">
                                             @csrf
-                                            <button type="submit" class="btn btn-ghost btn-xs text-error">Batalkan</button>
+                                            <button type="submit" class="btn btn-ghost btn-xs text-error wms-ikon" data-tip="Batalkan" aria-label="Batalkan"><i class="ri-forbid-line" aria-hidden="true"></i></button>
                                         </form>
                                     @endcan
                                 </td>

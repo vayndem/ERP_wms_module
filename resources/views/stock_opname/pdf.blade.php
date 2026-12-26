@@ -52,7 +52,7 @@
 <body>
     <h2>Stock Opname {{ $opname->number }}</h2>
     <div class="meta">Gudang: {{ $opname->warehouse->nama ?? '-' }} | Cut-off:
-        {{ $opname->cutoff_at->format('d-m-Y H:i') }} | Status: {{ $opname->status }}</div>
+        {{ $opname->cutoff_at->format('d-m-Y H:i') }} | Status: {{ (require resource_path('label-kode.php'))[$opname->status] ?? $opname->status }}</div>
     <table>
         <thead>
             <tr>
@@ -71,10 +71,10 @@
             @foreach ($opname->details as $detail)
                 <tr>
                     <td>{{ $detail->bahan->nama ?? '-' }}</td>
-                    <td class="right">{{ number_format($detail->system_quantity, 6, ',', '.') }}</td>
-                    <td class="right">{{ number_format($detail->physical_quantity, 6, ',', '.') }}</td>
+                    <td class="right"><x-angka :n="$detail->system_quantity" :desimal="6" /></td>
+                    <td class="right"><x-angka :n="$detail->physical_quantity" :desimal="6" /></td>
                     <td class="right {{ $detail->difference_quantity < 0 ? 'minus' : 'plus' }}">
-                        {{ number_format($detail->difference_quantity, 6, ',', '.') }}</td>
+                        <x-angka :n="$detail->difference_quantity" :desimal="6" /></td>
                     @if ($financial)
                         <td class="right">Rp {{ number_format($detail->unit_cost, 2, ',', '.') }}</td>
                         <td class="right">Rp {{ number_format($detail->difference_value, 2, ',', '.') }}</td>

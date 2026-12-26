@@ -56,7 +56,7 @@
                                     <option value="{{ $b->id }}" @selected(($d['bahan_id'] ?? null) == $b->id)>{{ $b->nama }}</option>
                                 @endforeach
                             </select>
-                            <input type="number" step="any" min="0.000001" name="details[{{ $i }}][jumlah]" class="input input-bordered md:col-span-2" value="{{ $d['jumlah'] ?? '' }}" placeholder="Jumlah" required>
+                            <input type="number" data-money-input data-quantity data-decimals="6" step="any" min="0.000001" name="details[{{ $i }}][jumlah]" class="input input-bordered md:col-span-2" value="{{ $d['jumlah'] ?? '' }}" placeholder="Jumlah" required>
                             <input name="details[{{ $i }}][keterangan]" class="input input-bordered md:col-span-3" value="{{ $d['keterangan'] ?? '' }}" placeholder="Keterangan">
                             <button type="button" class="btn btn-outline btn-error remove-row md:col-span-1">&times;</button>
                         </div>
@@ -75,7 +75,7 @@
                     <option value="{{ $b->id }}">{{ $b->nama }}</option>
                 @endforeach
             </select>
-            <input data-name="jumlah" type="number" step="any" min="0.000001" class="input input-bordered md:col-span-2" placeholder="Jumlah" required>
+            <input data-name="jumlah" type="number" data-money-input data-quantity data-decimals="6" step="any" min="0.000001" class="input input-bordered md:col-span-2" placeholder="Jumlah" required>
             <input data-name="keterangan" class="input input-bordered md:col-span-3" placeholder="Keterangan">
             <button type="button" class="btn btn-outline btn-error remove-row md:col-span-1">&times;</button>
         </div>

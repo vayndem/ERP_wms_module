@@ -25,28 +25,30 @@
                     { data: 'aksi', orderable: false, searchable: false },
                 ],
             })">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 p-4">
-                <div role="tablist" class="tabs tabs-boxed">
-                    <a role="tab" class="tab" :class="extraParams.jenis_lpb === '' && 'tab-active'" @click="extraParams.jenis_lpb = ''">
+            <div class="wms-bilah">
+                <div role="tablist" class="wms-pilihan">
+                    <button type="button" role="tab" class="wms-pilihan-item" :class="extraParams.jenis_lpb === '' && 'tab-active'" :aria-selected="(extraParams.jenis_lpb === '').toString()" @click="extraParams.jenis_lpb = ''">
                         <i class="fa-solid fa-layer-group"></i>&nbsp;Semua
-                    </a>
-                    <a role="tab" class="tab" :class="extraParams.jenis_lpb === '1' && 'tab-active'" @click="extraParams.jenis_lpb = '1'">
+                    </button>
+                    <button type="button" role="tab" class="wms-pilihan-item" :class="extraParams.jenis_lpb === '1' && 'tab-active'" :aria-selected="(extraParams.jenis_lpb === '1').toString()" @click="extraParams.jenis_lpb = '1'">
                         <i class="fa-solid fa-box"></i>&nbsp;Penerimaan Barang
-                    </a>
-                    <a role="tab" class="tab" :class="extraParams.jenis_lpb === '3' && 'tab-active'" @click="extraParams.jenis_lpb = '3'">
+                    </button>
+                    <button type="button" role="tab" class="wms-pilihan-item" :class="extraParams.jenis_lpb === '3' && 'tab-active'" :aria-selected="(extraParams.jenis_lpb === '3').toString()" @click="extraParams.jenis_lpb = '3'">
                         <i class="fa-solid fa-screwdriver-wrench"></i>&nbsp;Penerimaan Jasa
-                    </a>
+                    </button>
                 </div>
-                <label class="input input-bordered flex w-full max-w-xs items-center gap-2">
-                    <i class="fa-solid fa-magnifying-glass text-base-content/40"></i>
-                    <input type="search" class="grow" placeholder="Cari Penerimaan Barang..." x-model="search">
-                </label>
-                <a :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-bilah-alat">
+                    <label class="input input-bordered flex min-w-48 max-w-xs flex-1 items-center gap-2">
+                        <i class="fa-solid fa-magnifying-glass text-base-content/40"></i>
+                        <input type="search" class="grow" placeholder="Cari Penerimaan Barang..." x-model="search">
+                    </label>
+                    <div class="wms-ekspor">
+                        <a aria-label="Unduh PDF" :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                            <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                        <a aria-label="Unduh Excel" :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                            <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                    </div>
+                </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -66,32 +68,21 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="loading">
-                            <tr>
-                                <td colspan="10" class="py-6 text-center text-base-content/50">
-                                    <span class="loading loading-spinner loading-sm"></span> Memuat data...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!loading && rows.length === 0">
-                            <tr>
-                                <td colspan="10" class="py-6 text-center text-base-content/50">Data tidak ditemukan</td>
-                            </tr>
-                        </template>
+                        @include('partials.tabel-status', ['kolom' => 10])
                     </tbody>
                     <template x-for="row in rows" :key="row.id">
                         <tbody>
                             <tr>
                                 <td>
-                                    <button type="button" class="btn btn-outline btn-primary btn-xs btn-circle" @click="toggleExpand(row.id)">
-                                        <i class="fa-solid" :class="expanded[row.id] ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                                    <button type="button" class="btn btn-outline btn-primary btn-xs btn-circle wms-ikon" @click="toggleExpand(row.id)" data-tip="Buka atau tutup rincian" aria-label="Buka atau tutup rincian">
+                                        <i aria-hidden="true" class="fa-solid" :class="expanded[row.id] ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
                                     </button>
                                 </td>
                                 <td class="font-bold text-primary" x-text="row.id_lpb"></td>
                                 <td>
                                     <span class="badge" :class="row.document_type === 'SERVICE_BAP' ? 'badge-info' : 'badge-primary'" x-text="row.jenis_lpb_label"></span>
                                 </td>
-                                <td x-text="row.tanggal"></td>
+                                <td x-text="formatTanggal(row.tanggal)"></td>
                                 <td class="font-bold" x-text="row.no_po"></td>
                                 <td x-text="row.supplier_nama"></td>
                                 <td x-text="row.gudang_nama"></td>
@@ -99,13 +90,9 @@
                                 <td x-text="row.user_nama"></td>
                                 <td class="text-center">
                                     <div class="flex items-center justify-center gap-1">
-                                        <button type="button" class="btn btn-outline btn-primary btn-sm" @click="toggleExpand(row.id)">
-                                            <i class="fa-solid fa-eye"></i> Detail
-                                        </button>
-                                        <button type="button" x-show="row.can_delete" class="btn btn-outline btn-error btn-sm"
-                                            @click="AppAlert.confirm('Hapus penerimaan barang draft ini? Penerimaan yang sudah diposting tidak dapat dihapus.').then(r => { if (r.isConfirmed) fetch(`{{ url('penerimaan-barang') }}/${row.id}`, { method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } }).then(r => r.json()).then(d => { AppAlert.auto(d.message ? d : 'Data berhasil dihapus.'); fetchData(); }).catch(() => AppAlert.error('Gagal menghapus data.')) })">
-                                            <i class="fa-solid fa-trash"></i>
-                                        </button>
+                                        <button type="button" class="btn btn-outline btn-primary btn-sm wms-ikon" @click="toggleExpand(row.id)" data-tip="Detail" aria-label="Detail"><i class="ri-eye-line" aria-hidden="true"></i></button>
+                                        <button type="button" x-show="row.can_delete" class="btn btn-outline btn-error btn-sm wms-ikon"
+                                            @click="jalankan('hapus:' + row.id, () => AppAlert.confirm('Hapus penerimaan barang draft ini? Penerimaan yang sudah diposting tidak dapat dihapus.').then(r => { if (r.isConfirmed) return fetch(`{{ url('penerimaan-barang') }}/${row.id}`, { method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } }).then(r => r.json()).then(d => { AppAlert.auto(d.message ? d : 'Data berhasil dihapus.'); fetchData(); }).catch(() => AppAlert.error('Gagal menghapus data.')) }))" :disabled="sibuk !== null" :aria-busy="(sibuk === 'hapus:' + row.id).toString()" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i><span class="loading loading-spinner loading-xs" aria-hidden="true" x-show="sibuk === 'hapus:' + row.id"></span></button>
                                     </div>
                                 </td>
                             </tr>
@@ -179,7 +166,7 @@
                                                                 <td x-text="item.bahan ? item.bahan.nama : '-'"></td>
                                                                 <td class="text-center" x-text="item.kategori ? item.kategori.katnama : '-'"></td>
                                                                 <td class="text-center" x-text="item.lot_number ?? '-'"></td>
-                                                                <td class="text-center font-bold text-success" x-text="item.jumlah_barang_diterima"></td>
+                                                                <td class="text-center font-bold text-success" x-text="Number(item.jumlah_barang_diterima).toLocaleString('id-ID', { maximumFractionDigits: 6 })"></td>
                                                                 @if ($financial)
                                                                     <td class="text-end" x-text="item.harga ? formatRupiah(item.harga) : '-'"></td>
                                                                 @endif

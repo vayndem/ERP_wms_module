@@ -29,16 +29,16 @@
                             <tr>
                                 <td>{{ $g->kode }}</td>
                                 <td class="font-semibold">{{ $g->nama }}</td>
-                                <td><span class="badge badge-ghost">{{ $g->jenis }}</span></td>
+                                <td><span class="badge badge-ghost"><x-kode :nilai="$g->jenis" /></span></td>
                                 <td>{{ $g->aktif ? 'Aktif' : 'Nonaktif' }}</td>
                                 <td>{{ collect(['Penerimaan Barang' => $g->boleh_penerimaan, 'Pemakaian Barang' => $g->boleh_npk, 'Transfer' => $g->boleh_transfer, 'Opname' => $g->boleh_opname])->filter()->keys()->join(', ') }}</td>
                                 <td>
                                     <div class="flex items-center gap-1">
                                         @can('view', $g)
-                                            <a href="{{ route('gudangs.show', $g) }}" class="btn btn-outline btn-primary btn-sm">Detail</a>
+                                            <a href="{{ route('gudangs.show', $g) }}" class="btn btn-outline btn-primary btn-sm wms-ikon" data-tip="Detail" aria-label="Detail"><i class="ri-eye-line" aria-hidden="true"></i></a>
                                         @endcan
                                         @can('update', $g)
-                                            <a href="{{ route('gudangs.edit', $g) }}" class="btn btn-outline btn-warning btn-sm">Edit</a>
+                                            <a href="{{ route('gudangs.edit', $g) }}" class="btn btn-outline btn-warning btn-sm wms-ikon" data-tip="Edit" aria-label="Edit"><i class="ri-pencil-line" aria-hidden="true"></i></a>
                                         @endcan
                                     </div>
                                 </td>

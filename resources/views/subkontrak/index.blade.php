@@ -86,12 +86,12 @@
                                             </select>
                                         </td>
                                         <td class="text-end">
-                                            <input type="number" step="0.000001" min="0.000001" :name="`details[${i}][jumlah]`"
+                                            <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" min="0.000001" :name="`details[${i}][jumlah]`"
                                                 x-model="item.jumlah" required class="input input-bordered input-sm w-32 text-end">
                                         </td>
                                         <td class="text-end">
-                                            <button type="button" class="btn btn-ghost btn-xs" x-show="baris.length > 1"
-                                                @click="baris.splice(i, 1)">&times;</button>
+                                            <button type="button" class="btn btn-ghost btn-xs wms-ikon" x-show="baris.length > 1"
+                                                @click="baris.splice(i, 1)" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                         </td>
                                     </tr>
                                 </template>
@@ -129,7 +129,7 @@
                                 </td>
                                 <td>
                                     <span class="badge badge-sm {{ $baris->status === 'SELESAI' ? 'badge-success' : 'badge-warning' }}">
-                                        {{ $baris->status }}
+                                        <x-kode :nilai="$baris->status" />
                                     </span>
                                 </td>
                                 <td class="text-xs">
@@ -148,10 +148,10 @@
                                             @csrf
                                             <input type="hidden" name="tanggal" value="{{ today()->format('Y-m-d') }}">
                                             @foreach ($baris->details as $detail)
-                                                <input type="number" step="0.000001" min="0" name="kembali[{{ $detail->id }}]"
+                                                <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" min="0" name="kembali[{{ $detail->id }}]"
                                                     value="{{ $detail->sisaDiVendor() }}" class="input input-bordered input-xs w-24">
                                             @endforeach
-                                            <button type="submit" class="btn btn-primary btn-xs">Terima Kembali</button>
+                                            <button type="submit" class="btn btn-primary btn-xs wms-ikon" data-tip="Terima Kembali" aria-label="Terima Kembali"><i class="ri-inbox-archive-line" aria-hidden="true"></i></button>
                                         </form>
                                     @endcan
                                 </td>

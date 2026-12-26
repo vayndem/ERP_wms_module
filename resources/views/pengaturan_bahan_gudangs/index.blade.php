@@ -18,7 +18,7 @@
                         @endforeach
                     </select>
                     @foreach (['stok_minimum', 'stok_maksimum', 'stok_pengaman', 'titik_pemesanan'] as $f)
-                        <input type="number" step="any" min="0" name="{{ $f }}" class="input input-bordered" placeholder="{{ str_replace('_', ' ', $f) }}" value="0" required>
+                        <input type="number" data-money-input data-quantity data-decimals="6" step="any" min="0" name="{{ $f }}" class="input input-bordered" placeholder="{{ str_replace('_', ' ', $f) }}" value="0" required>
                     @endforeach
                     <input type="hidden" name="aktif" value="1">
                     <button class="btn btn-primary">Simpan</button>
@@ -44,17 +44,17 @@
                             <tr>
                                 <td>{{ $r->gudang->nama }}</td>
                                 <td class="font-semibold">{{ $r->bahan->nama }}</td>
-                                <td>{{ $r->stok_minimum }}</td>
-                                <td>{{ $r->stok_maksimum }}</td>
-                                <td>{{ $r->stok_pengaman }}</td>
-                                <td>{{ $r->titik_pemesanan }}</td>
+                                <td><x-angka :n="$r->stok_minimum" :desimal="6" /></td>
+                                <td><x-angka :n="$r->stok_maksimum" :desimal="6" /></td>
+                                <td><x-angka :n="$r->stok_pengaman" :desimal="6" /></td>
+                                <td><x-angka :n="$r->titik_pemesanan" :desimal="6" /></td>
                                 <td>
                                     @can('delete', $r)
                                         <form method="POST" action="{{ route('pengaturan-bahan-gudangs.destroy', $r) }}"
                                             @submit.prevent="AppAlert.confirm('Hapus pengaturan bahan gudang ini?').then(r => r.isConfirmed && $event.target.submit())">
                                             @csrf
                                             @method('DELETE')
-                                            <button class="btn btn-outline btn-error btn-sm">Hapus</button>
+                                            <button class="btn btn-outline btn-error btn-sm wms-ikon" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                         </form>
                                     @endcan
                                 </td>

@@ -50,7 +50,7 @@
                         </div>
                         <div class="form-control">
                             <label class="label"><span class="label-text">Jumlah Hasil per Set</span></label>
-                            <input type="number" step="0.000001" name="jumlah_hasil" value="{{ old('jumlah_hasil', 1) }}" class="input input-bordered input-sm">
+                            <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" name="jumlah_hasil" value="{{ old('jumlah_hasil', 1) }}" class="input input-bordered input-sm">
                         </div>
                         <div class="form-control">
                             <label class="label"><span class="label-text">Catatan</span></label>
@@ -75,15 +75,15 @@
                                             </select>
                                         </td>
                                         <td>
-                                            <input type="number" step="0.000001" :name="`details[${index}][jumlah]`" required
+                                            <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" :name="`details[${index}][jumlah]`" required
                                                 class="input input-bordered input-sm w-full">
                                         </td>
                                         <td>
                                             <input type="text" :name="`details[${index}][satuan]`" class="input input-bordered input-sm w-full">
                                         </td>
                                         <td>
-                                            <button type="button" class="btn btn-ghost btn-xs text-error"
-                                                x-show="baris.length > 1" @click="baris.splice(index, 1)">Hapus</button>
+                                            <button type="button" class="btn btn-ghost btn-xs text-error wms-ikon"
+                                                x-show="baris.length > 1" @click="baris.splice(index, 1)" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                         </td>
                                     </tr>
                                 </template>
@@ -147,7 +147,7 @@
                                     </ul>
                                 </td>
                                 <td>
-                                    <span class="badge badge-sm {{ $item->isAktif() ? 'badge-success' : 'badge-ghost' }}">{{ $item->status }}</span>
+                                    <span class="badge badge-sm {{ $item->isAktif() ? 'badge-success' : 'badge-ghost' }}"><x-kode :nilai="$item->status" /></span>
                                 </td>
                                 <td class="text-end">
                                     <div class="flex flex-wrap justify-end gap-1">
@@ -155,9 +155,7 @@
                                             <form method="POST" action="{{ route('bom.status', $item) }}">
                                                 @csrf
                                                 <input type="hidden" name="status" value="{{ $item->isAktif() ? 'NONAKTIF' : 'AKTIF' }}">
-                                                <button type="submit" class="btn btn-ghost btn-xs">
-                                                    {{ $item->isAktif() ? 'Nonaktifkan' : 'Aktifkan' }}
-                                                </button>
+                                                <button type="submit" class="btn btn-ghost btn-xs wms-ikon" data-tip="{{ $item->isAktif() ? 'Nonaktifkan' : 'Aktifkan' }}" aria-label="{{ $item->isAktif() ? 'Nonaktifkan' : 'Aktifkan' }}"><i class="ri-{{ $item->isAktif() ? 'toggle' : 'toggle' }}-{{ $item->isAktif() ? 'fill' : 'line' }}" aria-hidden="true"></i></button>
                                             </form>
                                         @endcan
                                         @can('delete', $item)
@@ -165,7 +163,7 @@
                                                 x-data @submit.prevent="AppAlert.confirm('Hapus BOM {{ $item->kode }}?').then(r => r.isConfirmed && $el.submit())">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="btn btn-ghost btn-xs text-error">Hapus</button>
+                                                <button type="submit" class="btn btn-ghost btn-xs text-error wms-ikon" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                             </form>
                                         @endcan
                                     </div>

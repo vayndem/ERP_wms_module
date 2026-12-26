@@ -20,12 +20,14 @@
                                 data-app-picker data-placeholder="Cari nomor PO atau supplier...">
                                 <option value="">-- Pilih / Cari PO --</option>
                                 @foreach ($pos as $po)
-                                    <option value="{{ $po->no_po }}"
+                                    @php $penuh = in_array($po->status_po, ['DITERIMA', 'SELESAI'], true); @endphp
+                                    <option value="{{ $po->no_po }}" @if ($penuh) data-cadangan="1" @endif
                                         data-subtitle="{{ $po->supplier->nama ?? 'Supplier tidak tersedia' }}"
                                         data-meta="{{ $po->tanggal ?? '-' }} · {{ $po->details->count() }} item"
-                                        data-badge="PO Barang">{{ $po->no_po }}</option>
+                                        data-badge="{{ $penuh ? 'Diterima penuh' : 'PO Barang' }}">{{ $po->no_po }}</option>
                                 @endforeach
                             </select>
+                            <span class="mt-1 text-xs text-base-content/60">PO yang sudah diterima penuh muncul kalau dicari.</span>
                         </div>
                         <div class="form-control">
                             <label class="label"><span class="label-text font-semibold">Tanggal Terima <span class="text-error">*</span></span></label>
@@ -96,11 +98,11 @@
                                                 </template>
                                             </select>
                                         </td>
-                                        <td class="text-center font-bold" x-text="item.jumlah_po"></td>
-                                        <td class="text-center font-bold text-primary" x-text="item.diterima"></td>
-                                        <td class="text-center font-bold text-error" x-text="item.sisa"></td>
+                                        <td class="text-center font-bold" x-text="Number(item.jumlah_po).toLocaleString('id-ID', { maximumFractionDigits: 6 })"></td>
+                                        <td class="text-center font-bold text-primary" x-text="Number(item.diterima).toLocaleString('id-ID', { maximumFractionDigits: 6 })"></td>
+                                        <td class="text-center font-bold text-error" x-text="Number(item.sisa).toLocaleString('id-ID', { maximumFractionDigits: 6 })"></td>
                                         <td>
-                                            <input type="number" step="any" min="0.01" :name="`details[${idx}][jumlah_barang_diterima]`"
+                                            <input type="number" data-money-input data-quantity data-decimals="6" step="any" min="0.01" :name="`details[${idx}][jumlah_barang_diterima]`"
                                                 x-model="item.jumlah_barang_diterima" class="input input-bordered input-sm text-center font-bold text-success" required>
                                         </td>
                                         <td>
@@ -162,7 +164,7 @@
                     this.items = res.items.map((item) => ({
                         bahan_id: item.bahan_id, nama_bahan: item.nama_bahan, id_kategori: item.id_kategori || '',
                         jumlah_po: item.jumlah_po, diterima: item.diterima, sisa: item.sisa,
-                        jumlah_barang_diterima: item.sisa, lot_number: '', expires_at: '',
+                        jumlah_barang_diterima: Number(item.sisa), lot_number: '', expires_at: '',
                         wajib_lot: !!item.wajib_lot, wajib_expiry: !!item.wajib_expiry,
                     }));
                 } catch (error) {

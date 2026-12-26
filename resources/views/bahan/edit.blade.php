@@ -43,7 +43,7 @@
                 </div>
                 <div class="form-control">
                     <label class="label"><span class="label-text font-semibold">Batas Minimum/Planning</span></label>
-                    <input type="number" step="any" min="0" name="planning" class="input input-bordered"
+                    <input type="number" data-money-input data-quantity data-decimals="6" step="any" min="0" name="planning" class="input input-bordered"
                         value="{{ old('planning', $bahan->planning) }}">
                 </div>
 
@@ -72,7 +72,7 @@
                     <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div class="form-control">
                             <label class="label"><span class="label-text">Jumlah Unit Kecil per 1 Satuan Utama</span></label>
-                            <input type="number" step="any" min="1.000001" name="berat_kecil" class="input input-bordered"
+                            <input type="number" data-money-input data-quantity data-decimals="6" step="any" min="1.000001" name="berat_kecil" class="input input-bordered"
                                 value="{{ old('berat_kecil', $bahan->satuan_kecil ? $bahan->berat_kecil : '') }}" placeholder="10">
                         </div>
                         <div class="form-control">
