@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Exceptions\AturanBisnis;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use RuntimeException;
 
 class BaganAkun extends Model
 {
@@ -114,7 +114,7 @@ class BaganAkun extends Model
     ): self {
         $account = $accountId ? static::find($accountId) : null;
         if (!$account || !$account->isUsableFor($allowedPairs, $mustBeCashBank)) {
-            throw new RuntimeException("Mapping COA {$role} tidak aktif, tidak postable, atau tipe/posisi normalnya tidak sesuai.");
+            throw new AturanBisnis("Mapping COA {$role} tidak aktif, tidak postable, atau tipe/posisi normalnya tidak sesuai.");
         }
 
         return $account;

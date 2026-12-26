@@ -27,7 +27,7 @@ class Jurnal extends Model
         'total_kredit',
     ];
 
-    protected $casts = ['tanggal' => 'date', 'posted_at' => 'datetime'];
+    protected $casts = ['tanggal' => 'date:Y-m-d', 'posted_at' => 'datetime'];
 
     public const STATUS_BERLAKU = ['POSTED', 'REVERSED'];
 
@@ -54,5 +54,20 @@ class Jurnal extends Model
     public function details(): HasMany
     {
         return $this->hasMany(JurnalDetail::class, 'jurnal_id');
+    }
+
+    public function bisaDiubah(): bool
+    {
+        return $this->isManual() && $this->isDraft();
+    }
+
+    public function bisaDiputuskan(): bool
+    {
+        return $this->isManual() && $this->isMenungguPersetujuan();
+    }
+
+    public function bisaDibalik(): bool
+    {
+        return $this->isManual() && $this->status === 'POSTED';
     }
 }

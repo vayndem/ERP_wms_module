@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\Wms\InventoryFinancialActionRequest;
 use App\Http\Requests\Wms\MatchInvoiceRequest;
 use App\Http\Requests\Wms\ReverseInventoryDocumentRequest;
+use App\Http\Requests\Wms\ReverseReturPembelianRequest;
 use App\Http\Requests\Wms\StoreBiayaTambahanRequest;
 use App\Models\FakturPembelian;
 use App\Models\BiayaTambahan;
@@ -14,7 +17,6 @@ use App\Models\ReturPembelian;
 use App\Services\DocumentNumberService;
 use App\Models\PermintaanPersetujuan;
 use App\Services\PersetujuanOperasiService;
-use RuntimeException;
 use App\Services\LandedCostService;
 use App\Services\ThreeWayMatchService;
 use Illuminate\Http\RedirectResponse;
@@ -78,14 +80,17 @@ class InventoryFinancialControlController extends Controller
         );
     }
 
-    public function reverseReturPembelian(ReverseInventoryDocumentRequest $request, ReturPembelian $returPembelian, PersetujuanOperasiService $persetujuan): RedirectResponse
+    public function reverseReturPembelian(ReverseReturPembelianRequest $request, ReturPembelian $returPembelian, PersetujuanOperasiService $persetujuan): RedirectResponse
     {
         return $this->ajukanPembalikan(
             $request,
             $persetujuan,
             PersetujuanOperasiService::REVERSE_RETUR,
             "Pembalikan retur pembelian {$returPembelian->no_retur}",
-            $returPembelian
+            $returPembelian,
+            $returPembelian->status_nota === ReturPembelian::NOTA_DISETUJUI && $request->boolean('konfirmasi_nota_dibatalkan')
+                ? ['nota_coretax_dibatalkan' => $returPembelian->nomor_nota_retur]
+                : []
         );
     }
 
@@ -94,19 +99,22 @@ class InventoryFinancialControlController extends Controller
         PersetujuanOperasiService $persetujuan,
         string $subJenis,
         string $ringkasan,
-        $dokumen
+        $dokumen,
+        array $payload = []
     ): RedirectResponse {
         try {
             $permintaan = $persetujuan->ajukan(
                 PermintaanPersetujuan::PEMBALIKAN_DOKUMEN,
                 $subJenis,
                 $ringkasan,
-                [],
+                $payload,
                 (string) $request->validated('reason'),
                 $request->user(),
                 $dokumen
             );
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['persetujuan' => $e->getMessage()]);
         }
 

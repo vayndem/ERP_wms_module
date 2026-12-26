@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
+use App\Exceptions\DokumenTerkunci;
 use App\Models\AccountingSetting;
 use App\Models\PembayaranFaktur;
 use App\Models\Aset;
@@ -9,9 +11,9 @@ use App\Models\PenyusutanAset;
 use App\Models\PelepasanAset;
 use App\Models\Jurnal;
 use App\Models\BaganAkun;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class AsetAccountingService
 {
@@ -26,7 +28,7 @@ class AsetAccountingService
         $cost = (float) $asset->acquisition_cost;
         $opening = (float) $asset->opening_accumulated_depreciation;
         if ($cost <= 0 || $opening < 0 || $opening > $cost) {
-            throw new RuntimeException('Nilai perolehan atau akumulasi penyusutan awal tidak valid.');
+            throw new AturanBisnis('Nilai perolehan atau akumulasi penyusutan awal tidak valid.');
         }
 
         $lines = [[
@@ -66,18 +68,18 @@ class AsetAccountingService
         return DB::transaction(function () use ($asset, $data, $userId) {
             $actorId = $userId ?? Auth::id();
             $asset = Aset::with('category')->lockForUpdate()->findOrFail($asset->id);
-            if ($asset->status !== Aset::ACTIVE) throw new RuntimeException('Hanya aset aktif yang dapat disusutkan.');
+            if ($asset->status !== Aset::ACTIVE) throw new AturanBisnis('Hanya aset aktif yang dapat disusutkan.');
             if ($asset->depreciations()->where('period_label', $data['period_label'])->exists()) {
-                throw new RuntimeException("Aset {$asset->nomor_aset} sudah disusutkan untuk periode {$data['period_label']}.");
+                throw new AturanBisnis("Aset {$asset->nomor_aset} sudah disusutkan untuk periode {$data['period_label']}.");
             }
             $this->assertCategoryMapping($asset);
             $amount = round((float) ($data['amount'] ?? $asset->suggestedMonthlyDepreciation()), 2);
             $maximum = round((float) $asset->book_value - (float) $asset->residual_value, 2);
             if ($amount <= 0) {
-                throw new RuntimeException('Nominal penyusutan tidak dapat dihitung otomatis (umur ekonomis belum diisi); masukkan nominal secara manual.');
+                throw new AturanBisnis('Nominal penyusutan tidak dapat dihitung otomatis (umur ekonomis belum diisi); masukkan nominal secara manual.');
             }
             if ($amount > $maximum) {
-                throw new RuntimeException("Penyusutan maksimal adalah {$maximum} agar tidak melewati nilai residu.");
+                throw new AturanBisnis("Penyusutan maksimal adalah {$maximum} agar tidak melewati nilai residu.");
             }
             $amountFiskal = $asset->suggestedMonthlyFiscalDepreciation();
             $depreciation = $asset->depreciations()->create([
@@ -143,8 +145,11 @@ class AsetAccountingService
                         : 'Penyusutan otomatis garis lurus',
                 ]);
                 $posted[] = ['nomor_aset' => $asset->nomor_aset, 'amount' => $amount];
-            } catch (RuntimeException $e) {
+            } catch (AturanBisnis $e) {
                 $failed[] = ['nomor_aset' => $asset->nomor_aset, 'reason' => $e->getMessage()];
+            } catch (QueryException $e) {
+                report($e);
+                $failed[] = ['nomor_aset' => $asset->nomor_aset, 'reason' => 'Gagal menyimpan penyusutan. Coba lagi atau hubungi admin.'];
             }
         }
         return ['posted' => $posted, 'skipped' => $skipped, 'failed' => $failed];
@@ -156,23 +161,23 @@ class AsetAccountingService
         return DB::transaction(function () use ($asset, $data, $userId) {
             $actorId = $userId ?? Auth::id();
             $asset = Aset::with('category')->lockForUpdate()->findOrFail($asset->id);
-            if ($asset->status !== Aset::ACTIVE) throw new RuntimeException('Aset sudah tidak aktif.');
+            DokumenTerkunci::jika($asset->status !== Aset::ACTIVE, 'Aset sudah tidak aktif.');
             $this->assertCategoryMapping($asset);
             $tradeIn = $data['disposal_type'] === PelepasanAset::TRADE_IN;
             $proceeds = in_array($data['disposal_type'], ['SALE', PelepasanAset::TRADE_IN], true)
                 ? round((float) $data['proceeds'], 2) : 0;
 
             if ($data['disposal_type'] === 'SALE' && empty($data['cash_bank_coa_id'])) {
-                throw new RuntimeException('Akun kas/bank wajib dipilih untuk penjualan aset.');
+                throw new AturanBisnis('Akun kas/bank wajib dipilih untuk penjualan aset.');
             }
             if ($data['disposal_type'] === 'SALE') {
                 BaganAkun::assertUsable($data['cash_bank_coa_id'], [['ASET', 'DEBIT']], 'kas/bank penjualan aset', true);
             }
             if ($tradeIn && empty($data['supplier_id'])) {
-                throw new RuntimeException('Supplier penerima tukar tambah wajib dipilih.');
+                throw new AturanBisnis('Supplier penerima tukar tambah wajib dipilih.');
             }
 
-            $ppnKeluaran = $tradeIn ? round((float) ($data['ppn_keluaran'] ?? 0), 2) : 0;
+            $ppnKeluaran = $tradeIn ? round((float) ($data['ppn_keluaran'] ?? 0)) : 0;
             $book = (float) $asset->book_value;
             $gain = max($proceeds - $book, 0);
             $loss = max($book - $proceeds, 0);
@@ -250,7 +255,7 @@ class AsetAccountingService
         }
 
         return PembayaranFaktur::create([
-            'payment_number' => $this->numbers->financial('PY', $disposal->disposal_date),
+            'payment_number' => $this->numbers->pembayaran($disposal->disposal_date),
             'invoice_lpb_id' => null,
             'supplier_id' => $disposal->supplier_id,
             'tanggal_pembayaran' => $disposal->disposal_date,
@@ -274,7 +279,7 @@ class AsetAccountingService
         $lines = collect($lines)->filter(fn($line) => $line['debit'] > 0 || $line['kredit'] > 0)->values();
         $debit = round($lines->sum('debit'), 2);
         $credit = round($lines->sum('kredit'), 2);
-        if ($debit <= 0 || abs($debit - $credit) > .01) throw new RuntimeException("Jurnal {$number} tidak seimbang.");
+        if ($debit <= 0 || abs($debit - $credit) > .01) throw new AturanBisnis("Jurnal {$number} tidak seimbang.");
         $existing = Jurnal::where('sumber_transaksi', $source)->where('reff_id', $referenceId)->first();
         $journal = Jurnal::updateOrCreate([
             'sumber_transaksi' => $source,
@@ -298,7 +303,7 @@ class AsetAccountingService
     private function assertCategoryMapping(Aset $asset): void
     {
         if (!$asset->category) {
-            throw new RuntimeException('Kategori aset tidak tersedia.');
+            throw new AturanBisnis('Kategori aset tidak tersedia.');
         }
         BaganAkun::assertUsable($asset->category->akun_aset_id, [['ASET', 'DEBIT']], 'harga perolehan aset');
         BaganAkun::assertUsable($asset->category->accumulated_depreciation_coa_id, [['ASET', 'KREDIT']], 'akumulasi penyusutan');
@@ -314,7 +319,7 @@ class AsetAccountingService
             'CREDIT' => [[['LIABILITAS', 'KREDIT']], null],
             'GRANT', 'OPENING_BALANCE' => [[['EKUITAS', 'KREDIT']], null],
             'CORRECTION' => [[['EKUITAS', 'KREDIT'], ['PENDAPATAN', 'KREDIT']], null],
-            default => throw new RuntimeException('Jenis perolehan aset tidak dikenali.'),
+            default => throw new AturanBisnis('Jenis perolehan aset tidak dikenali.'),
         };
         BaganAkun::assertUsable($asset->acquisition_credit_coa_id, $allowed, 'lawan perolehan aset', $mustBeCash);
     }

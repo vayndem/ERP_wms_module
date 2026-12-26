@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PenjagaDokumen;
+use App\Exceptions\DokumenTerkunci;
 use App\Models\Jurnal;
 use App\Models\BaganAkun;
 use App\Http\Requests\StoreJurnalRequest;
@@ -35,16 +37,13 @@ class JurnalController extends Controller
                 ->when($request->filled('date_to'), fn($builder) => $builder->whereDate('tanggal', '<=', $request->input('date_to')));
 
             return datatables()->of($query)
+                ->whitelist(['no_jurnal', 'tanggal', 'sumber_transaksi', 'keterangan', 'total_debit', 'total_kredit', 'status'])
                 ->addIndexColumn()
-                ->addColumn('can_update', function ($row) use ($request) {
-                    return $request->user()->can('update', $row);
-                })
-                ->addColumn('can_delete', function ($row) use ($request) {
-                    return $request->user()->can('delete', $row);
-                })
-                ->addColumn('can_post', fn($row) => $request->user()->can('post', $row))
-                ->addColumn('can_reverse', fn($row) => $request->user()->can('reverse', $row))
-                ->addColumn('can_approve', fn($row) => $request->user()->can('approve', $row))
+                ->addColumn('can_update', fn($row) => $request->user()->can('update', $row) && $row->bisaDiubah())
+                ->addColumn('can_delete', fn($row) => $request->user()->can('delete', $row) && $row->bisaDiubah())
+                ->addColumn('can_post', fn($row) => $request->user()->can('post', $row) && $row->bisaDiubah())
+                ->addColumn('can_reverse', fn($row) => $request->user()->can('reverse', $row) && $row->bisaDibalik())
+                ->addColumn('can_approve', fn($row) => $request->user()->can('approve', $row) && $row->bisaDiputuskan() && (int) $row->created_by !== (int) $request->user()->id)
                 ->make(true);
         }
 
@@ -84,11 +83,11 @@ class JurnalController extends Controller
 
         $rows = $query->limit(5000)->get()->map(fn($row) => [
             'no_jurnal' => $row->no_jurnal,
-            'tanggal' => $row->tanggal,
+            'tanggal' => $row->tanggal ? \Carbon\Carbon::parse($row->tanggal)->format('d-m-Y') : '-',
             'sumber_transaksi' => $row->sumber_transaksi,
             'keterangan' => $row->keterangan ?: '-',
-            'total_debit' => 'Rp ' . number_format($row->total_debit, 0, ',', '.'),
-            'total_kredit' => 'Rp ' . number_format($row->total_kredit, 0, ',', '.'),
+            'total_debit' => 'Rp ' . \App\Support\Rupiah::angka($row->total_debit),
+            'total_kredit' => 'Rp ' . \App\Support\Rupiah::angka($row->total_kredit),
         ]);
 
         return Pdf::loadView('reports.table-pdf', [
@@ -141,7 +140,7 @@ class JurnalController extends Controller
 
         $rows = $query->limit(5000)->get()->map(fn($row) => [
             'no_jurnal' => $row->no_jurnal,
-            'tanggal' => $row->tanggal,
+            'tanggal' => $row->tanggal ? \Carbon\Carbon::parse($row->tanggal)->format('d-m-Y') : '-',
             'sumber_transaksi' => $row->sumber_transaksi,
             'keterangan' => $row->keterangan ?: '-',
             'total_debit' => (float) $row->total_debit,
@@ -228,6 +227,7 @@ class JurnalController extends Controller
         $this->periods->assertOpen($validated['tanggal'], 'Jurnal manual');
 
         DB::transaction(function () use ($validated, $jurnal) {
+            $this->kunciDraf($jurnal);
             $jurnal->update([
                 'no_jurnal'        => $jurnal->no_jurnal,
                 'tanggal'          => $validated['tanggal'],
@@ -254,6 +254,7 @@ class JurnalController extends Controller
         $this->authorize('delete', $jurnal);
 
         DB::transaction(function () use ($jurnal) {
+            $this->kunciDraf($jurnal);
             $jurnal->details()->delete();
             $jurnal->delete();
         });
@@ -266,17 +267,14 @@ class JurnalController extends Controller
 
     public function post($id)
     {
-        $jurnal = Jurnal::with('details')->findOrFail($id);
+        $jurnal = Jurnal::findOrFail($id);
         $this->authorize('post', $jurnal);
-        $this->periods->assertOpen($jurnal->tanggal, 'Jurnal manual');
-        $debit = round((float) $jurnal->details->sum('debit'), 2);
-        $credit = round((float) $jurnal->details->sum('kredit'), 2);
-        abort_if($debit <= 0 || abs($debit - $credit) > 0.01, 422, 'Jurnal belum seimbang.');
-        $jurnal->update([
-            'status' => 'PENDING_APPROVAL',
-            'total_debit' => $debit,
-            'total_kredit' => $credit,
-        ]);
+
+        DB::transaction(function () use ($jurnal) {
+            $jurnal = $this->kunciDraf($jurnal);
+            [$debit, $credit] = $this->totalSeimbang($jurnal);
+            $jurnal->update(['status' => 'PENDING_APPROVAL', 'total_debit' => $debit, 'total_kredit' => $credit]);
+        });
 
         return response()->json([
             'success' => true,
@@ -286,19 +284,21 @@ class JurnalController extends Controller
 
     public function approve($id)
     {
-        $jurnal = Jurnal::with('details')->findOrFail($id);
+        $jurnal = Jurnal::findOrFail($id);
         $this->authorize('approve', $jurnal);
-        $this->periods->assertOpen($jurnal->tanggal, 'Jurnal manual');
-        $debit = round((float) $jurnal->details->sum('debit'), 2);
-        $credit = round((float) $jurnal->details->sum('kredit'), 2);
-        abort_if($debit <= 0 || abs($debit - $credit) > 0.01, 422, 'Jurnal belum seimbang.');
-        $jurnal->update([
-            'status' => 'POSTED',
-            'posted_by' => Auth::id(),
-            'posted_at' => now(),
-            'total_debit' => $debit,
-            'total_kredit' => $credit,
-        ]);
+
+        DB::transaction(function () use ($jurnal) {
+            $jurnal = $this->kunciMenunggu($jurnal);
+            DokumenTerkunci::jika((int) $jurnal->created_by === (int) Auth::id(), 'Jurnal tidak bisa disetujui oleh pembuatnya sendiri.');
+            [$debit, $credit] = $this->totalSeimbang($jurnal);
+            $jurnal->update([
+                'status' => 'POSTED',
+                'posted_by' => Auth::id(),
+                'posted_at' => now(),
+                'total_debit' => $debit,
+                'total_kredit' => $credit,
+            ]);
+        });
 
         return response()->json(['success' => true, 'message' => 'Jurnal disetujui, diposting, dan sekarang terkunci.']);
     }
@@ -307,9 +307,32 @@ class JurnalController extends Controller
     {
         $jurnal = Jurnal::findOrFail($id);
         $this->authorize('approve', $jurnal);
-        $jurnal->update(['status' => 'DRAFT']);
+
+        DB::transaction(function () use ($jurnal) {
+            $this->kunciMenunggu($jurnal)->update(['status' => 'DRAFT']);
+        });
 
         return response()->json(['success' => true, 'message' => 'Jurnal dikembalikan ke draft untuk diperbaiki.']);
+    }
+
+    private function kunciDraf(Jurnal $jurnal): Jurnal
+    {
+        return PenjagaDokumen::kunci($jurnal, fn(Jurnal $j) => $j->bisaDiubah(), 'Hanya jurnal manual berstatus draft yang bisa diubah, dihapus, atau diajukan.');
+    }
+
+    private function kunciMenunggu(Jurnal $jurnal): Jurnal
+    {
+        return PenjagaDokumen::kunci($jurnal, fn(Jurnal $j) => $j->bisaDiputuskan(), 'Jurnal ini tidak sedang menunggu persetujuan.');
+    }
+
+    private function totalSeimbang(Jurnal $jurnal): array
+    {
+        $this->periods->assertOpen($jurnal->tanggal, 'Jurnal manual');
+        $debit = round((float) $jurnal->details()->sum('debit'), 2);
+        $credit = round((float) $jurnal->details()->sum('kredit'), 2);
+        abort_if($debit <= 0 || abs($debit - $credit) > 0.01, 422, 'Jurnal belum seimbang.');
+
+        return [$debit, $credit];
     }
 
     public function reverse($id)
@@ -319,6 +342,7 @@ class JurnalController extends Controller
         $this->periods->assertOpen(now(), 'Reversal jurnal manual');
 
         $reversal = DB::transaction(function () use ($source) {
+            PenjagaDokumen::kunci($source, fn(Jurnal $j) => $j->bisaDibalik(), 'Hanya jurnal manual yang sudah diposting dan belum dibalik yang bisa dibalik.');
             $reversal = Jurnal::create([
                 'no_jurnal' => $this->numbers->financial('JR', now()),
                 'tanggal' => now()->toDateString(),

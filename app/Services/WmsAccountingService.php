@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\FakturPembelian;
+use App\Models\NotaDiskonPembelian;
 use App\Models\PembayaranFaktur;
 use App\Models\JamKerjaProduksi;
 use App\Models\Jurnal;
@@ -26,7 +28,6 @@ use App\Models\TransferGudang;
 use App\Models\KategoriJasa;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class WmsAccountingService
 {
@@ -42,7 +43,7 @@ class WmsAccountingService
     {
         $this->periods->assertOpen($lpb->tanggal, 'LPB');
         if ($lpb->document_type === 'SERVICE_BAP') {
-            throw new RuntimeException('BAP jasa hanya menandai pekerjaan dimulai dan tidak membentuk jurnal.');
+            throw new AturanBisnis('BAP jasa hanya menandai pekerjaan dimulai dan tidak membentuk jurnal.');
         }
         $lpb->loadMissing('details.kategori');
         $lines = [];
@@ -63,20 +64,22 @@ class WmsAccountingService
         $this->periods->assertOpen($retur->tanggal, 'Retur pembelian');
         $retur->loadMissing('details.lpbDetail.kategori', 'lpb');
         if ($retur->details->isEmpty()) {
-            throw new RuntimeException('Retur pembelian harus memiliki minimal satu baris.');
+            throw new AturanBisnis('Retur pembelian harus memiliki minimal satu baris.');
         }
 
         $invoice = $retur->lpb->no_invoice
             ? FakturPembelian::lockForUpdate()->where('no_invoice', $retur->lpb->no_invoice)->first()
             : null;
         if ($invoice && $invoice->status === FakturPembelian::VOID) {
-            throw new RuntimeException('Invoice terkait retur ini sudah dibatalkan.');
+            throw new AturanBisnis('Invoice terkait retur ini sudah dibatalkan.');
         }
         if ($invoice && $invoice->status === FakturPembelian::PENDING_APPROVAL) {
-            throw new RuntimeException('Invoice terkait retur ini masih menunggu persetujuan Accounting Manager.');
+            throw new AturanBisnis('Invoice terkait retur ini masih menunggu persetujuan Accounting Manager.');
         }
 
-        $totalNilai = round((float) $retur->total_nilai, 2);
+        $biaya = round((float) $retur->total_nilai, 2);
+        $pemasok = round((float) $retur->details->sum(fn($detail) => (float) ($detail->total_pemasok ?? $detail->total_harga)), 2);
+        $totalNilai = $invoice ? $this->nilaiTagihanRetur($retur, $invoice, $pemasok) : $pemasok;
         $apPortion = 0.0;
         $advancePortion = 0.0;
         $lines = [];
@@ -95,12 +98,27 @@ class WmsAccountingService
             $this->assertCategoryMapping($category);
             $amount = $details->sum('total_harga');
             if (!$invoice) {
-                $this->line($lines, $category->coa_clearing_lpb_id, $amount, 0, "Pengurangan GRNI {$category->katnama} (retur)", $retur->lpb?->gudang_id);
+                $nilaiPemasok = $details->sum(fn($detail) => (float) ($detail->total_pemasok ?? $detail->total_harga));
+                $this->line($lines, $category->coa_clearing_lpb_id, $nilaiPemasok, 0, "Pengurangan GRNI {$category->katnama} (retur)", $retur->lpb?->gudang_id);
             }
             $this->line($lines, $category->coa_persediaan_id, 0, $amount, "Pengurangan persediaan {$category->katnama} (retur)", $retur->lpb?->gudang_id);
         }
 
+        $porsiDiskon = round($pemasok - $totalNilai, 2);
+        if ($porsiDiskon != 0.0) {
+            $this->line($lines, AccountingSetting::accountId(AccountingSetting::DISKON_PEMBELIAN), max($porsiDiskon, 0), max(-$porsiDiskon, 0), "Porsi diskon retur {$retur->no_retur}", $retur->lpb?->gudang_id);
+        }
+
+        $selisih = round($biaya - $pemasok, 2);
+        if ($selisih != 0.0) {
+            $this->line($lines, AccountingSetting::accountId(AccountingSetting::BIAYA_ONGKIR), max($selisih, 0), max(-$selisih, 0), "Selisih harga pemasok dan nilai persediaan retur {$retur->no_retur}", $retur->lpb?->gudang_id);
+        }
+
+        $retur->fill(['nilai_bersih' => $totalNilai]);
+
         $journal = $this->post("RTV-{$retur->no_retur}", $retur->tanggal, 'RETUR_PEMBELIAN', $retur->id, "Retur pembelian {$retur->no_retur} atas LPB {$retur->lpb->id_lpb}", $lines);
+
+        $retur->save();
 
         if ($invoice) {
             $this->applyReturToInvoice($retur, $invoice, $apPortion, $advancePortion, $userId ?? Auth::id());
@@ -109,7 +127,91 @@ class WmsAccountingService
         return $journal;
     }
 
+    private function nilaiTagihanRetur(ReturPembelian $retur, FakturPembelian $invoice, float $pemasok): float
+    {
+        $nilai = app(NilaiReturPembelian::class)->hitung($invoice, $pemasok, $retur->id);
+
+        $retur->fill([
+            'dpp' => $nilai['dpp'],
+            'ppn' => $nilai['ppn'],
+            'status_nota' => $nilai['ppn'] > 0 ? ReturPembelian::NOTA_MENUNGGU : ReturPembelian::NOTA_TIDAK_PERLU,
+        ]);
+
+        return $nilai['nilai_bersih'];
+    }
+
+    public function postNotaReturPembelian(ReturPembelian $retur, FakturPembelian $invoice, string $tanggal, int $userId): Jurnal
+    {
+        $this->periods->assertOpen($tanggal, 'Nota retur pembelian');
+        $ppn = round((float) $retur->ppn, 2);
+        $apPortion = round(min($ppn, max(0, (float) $invoice->sisa_tagihan)), 2);
+        $advancePortion = round($ppn - $apPortion, 2);
+
+        $lines = [];
+        $this->line($lines, AccountingSetting::accountId(AccountingSetting::HUTANG_USAHA), $apPortion, 0, "Pengurangan hutang PPN retur {$retur->no_retur}");
+        if ($advancePortion > 0) {
+            $this->line($lines, AccountingSetting::accountId(AccountingSetting::UANG_MUKA_SUPPLIER), $advancePortion, 0, "Uang muka supplier dari PPN retur {$retur->no_retur}");
+        }
+        $this->line($lines, AccountingSetting::accountId(AccountingSetting::PPN_MASUKAN), 0, $ppn, "Koreksi PPN masukan retur {$retur->no_retur}");
+
+        $journal = $this->post("NRB-{$retur->no_retur}", $tanggal, 'NOTA_RETUR_PEMBELIAN', $retur->id, "Nota retur pembelian {$retur->nomor_nota_retur} untuk {$retur->no_retur}", $lines);
+
+        $advanceId = $this->terapkanKeFaktur($invoice, $apPortion, $advancePortion, $userId, $tanggal, "Uang muka supplier dari retur pembelian {$retur->no_retur}");
+        $retur->update([
+            'hutang_reduction' => round((float) $retur->hutang_reduction + $apPortion, 2),
+            'ppn_advance_payment_id' => $advanceId,
+            'ppn_journal_id' => $journal->id,
+        ]);
+
+        return $journal;
+    }
+
     private function applyReturToInvoice(ReturPembelian $retur, FakturPembelian $invoice, float $apPortion, float $advancePortion, ?int $userId): void
+    {
+        $advancePaymentId = $this->terapkanKeFaktur($invoice, $apPortion, $advancePortion, $userId, $retur->tanggal, "Uang muka supplier dari retur pembelian {$retur->no_retur}");
+
+        $retur->update([
+            'invoice_id' => $invoice->id,
+            'hutang_reduction' => $apPortion,
+            'advance_payment_id' => $advancePaymentId,
+        ]);
+    }
+
+    public function postNotaDiskonPembelian(NotaDiskonPembelian $nota, FakturPembelian $invoice, int $userId): Jurnal
+    {
+        $nilai = round((float) $nota->nilai, 2);
+        $ppn = round((float) $nota->ppn, 2);
+        $pph = round((float) $nota->pph, 2);
+        $bayar = round($nilai + $ppn - $pph, 2);
+        $apPortion = round(min($bayar, max(0, (float) $invoice->sisa_tagihan)), 2);
+        $advancePortion = round($bayar - $apPortion, 2);
+
+        $lines = [];
+        $this->line($lines, AccountingSetting::accountId(AccountingSetting::HUTANG_USAHA), $apPortion, 0, "Diskon susulan {$nota->nomor}");
+        if ($advancePortion > 0) {
+            $this->line($lines, AccountingSetting::accountId(AccountingSetting::UANG_MUKA_SUPPLIER), $advancePortion, 0, "Uang muka supplier dari diskon {$nota->nomor}");
+        }
+        if ($pph > 0) {
+            $this->line($lines, AccountingSetting::accountId(AccountingSetting::PPH23_DIBAYAR_DIMUKA), $pph, 0, "PPh 23 dipotong pemasok {$nota->nomor_bukti_potong}");
+        }
+        $this->line($lines, AccountingSetting::accountId(AccountingSetting::DISKON_PEMBELIAN), 0, $nilai, "Diskon susulan {$nota->nomor}");
+        if ($ppn > 0) {
+            $this->line($lines, AccountingSetting::accountId(AccountingSetting::PPN_MASUKAN), 0, $ppn, "Koreksi PPN masukan {$nota->nomor}");
+        }
+
+        $journal = $this->post("NDB-{$nota->id}", $nota->tanggal, 'NOTA_DISKON_PEMBELIAN', $nota->id, "Diskon susulan {$nota->nomor} untuk invoice {$invoice->no_invoice}", $lines);
+
+        $nota->update([
+            'porsi_hutang' => $apPortion,
+            'porsi_uang_muka' => $advancePortion,
+            'payment_id' => $this->terapkanKeFaktur($invoice, $apPortion, $advancePortion, $userId, $nota->tanggal, "Uang muka supplier dari diskon susulan {$nota->nomor}", 'Uang Muka dari Diskon Susulan'),
+            'journal_id' => $journal->id,
+        ]);
+
+        return $journal;
+    }
+
+    private function terapkanKeFaktur(FakturPembelian $invoice, float $apPortion, float $advancePortion, ?int $userId, $tanggal, string $keterangan, string $metode = 'Uang Muka dari Retur Pembelian'): ?int
     {
         if ($apPortion > 0) {
             $newGrandTotal = round((float) $invoice->grand_total - $apPortion, 2);
@@ -117,17 +219,17 @@ class WmsAccountingService
             $invoice->update([
                 'grand_total' => $newGrandTotal,
                 'sisa_tagihan' => $newSisaTagihan,
-                'status' => FakturPembelian::paymentStatus($newGrandTotal, (float) $invoice->payments()->sum('total_transaksi_pengurang_hutang')),
+                'status' => FakturPembelian::paymentStatus($newGrandTotal, (float) $invoice->payments()->lockForUpdate()->sum('total_transaksi_pengurang_hutang')),
             ]);
         }
 
         $advancePaymentId = null;
         if ($advancePortion > 0) {
             $advancePayment = PembayaranFaktur::create([
-                'payment_number' => $this->numbers->financial('PY', $retur->tanggal),
+                'payment_number' => $this->numbers->pembayaran($tanggal),
                 'invoice_lpb_id' => $invoice->id,
-                'tanggal_pembayaran' => $retur->tanggal,
-                'metode_pembayaran' => 'Uang Muka dari Retur Pembelian',
+                'tanggal_pembayaran' => $tanggal,
+                'metode_pembayaran' => $metode,
                 'coa_kas_bank_id' => null,
                 'jumlah_pembayaran' => 0,
                 'selisih_bayar' => $advancePortion,
@@ -135,18 +237,14 @@ class WmsAccountingService
                 'coa_selisih_id' => AccountingSetting::accountId(AccountingSetting::UANG_MUKA_SUPPLIER),
                 'kelebihan_pembayaran' => $advancePortion,
                 'total_transaksi_pengurang_hutang' => 0,
-                'keterangan' => "Uang muka supplier dari retur pembelian {$retur->no_retur}",
+                'keterangan' => $keterangan,
                 'finance_user_id' => $userId,
                 'status' => PembayaranFaktur::POSTED,
             ]);
             $advancePaymentId = $advancePayment->id;
         }
 
-        $retur->update([
-            'invoice_id' => $invoice->id,
-            'hutang_reduction' => $apPortion,
-            'advance_payment_id' => $advancePaymentId,
-        ]);
+        return $advancePaymentId;
     }
 
     public function postNpk(PemakaianBarang $npk): Jurnal
@@ -158,7 +256,7 @@ class WmsAccountingService
 
         $amount = (float) $npk->total_nilai;
         if ($amount <= 0) {
-            throw new RuntimeException('Nilai pemakaian NPK harus lebih besar dari nol.');
+            throw new AturanBisnis('Nilai pemakaian NPK harus lebih besar dari nol.');
         }
 
         $gudangId = $npk->id_gudang_asal;
@@ -365,6 +463,39 @@ class WmsAccountingService
         );
     }
 
+    public function postSelisihTransfer(TransferGudang $transfer): Jurnal
+    {
+        $tanggal = now()->toDateString();
+        $this->periods->assertOpen($tanggal, 'Selisih transfer gudang');
+        $transfer->loadMissing('details.bahan.tipeBarang', 'details.alokasi');
+
+        $transitId = AccountingSetting::accountId(AccountingSetting::PERSEDIAAN_DALAM_PERJALANAN);
+        $lines = [];
+
+        $kurang = $transfer->details->filter(fn ($detail) => (float) $detail->jumlah_selisih > 0);
+        foreach ($kurang->map(fn ($detail) => $detail->bahan?->tipeBarang)->unique('id') as $kategori) {
+            $this->assertCategoryMapping($kategori);
+        }
+
+        foreach ($kurang as $detail) {
+            $kategori = $detail->bahan?->tipeBarang;
+            $nilai = round((float) $detail->alokasi->sum('total_nilai') / (float) $detail->jumlah_dikirim * (float) $detail->jumlah_selisih, 2);
+            $this->line($lines, $kategori->coa_beban_selisih_opname_id, $nilai, 0,
+                "Barang kurang transfer {$detail->bahan->nama}", $transfer->gudang_tujuan_id);
+            $this->line($lines, $transitId, 0, $nilai,
+                "Pelepasan persediaan dalam perjalanan {$kategori->katnama}", $transfer->gudang_tujuan_id);
+        }
+
+        return $this->post(
+            "TRF-{$transfer->nomor_transfer}-SELISIH",
+            $tanggal,
+            'TRANSFER_SELISIH',
+            $transfer->id,
+            "Barang kurang transfer gudang {$transfer->nomor_transfer}",
+            $lines,
+        );
+    }
+
     private function nilaiTransferPerKategori(TransferGudang $transfer, string $sisi): array
     {
         $nilaiPerKategori = [];
@@ -374,10 +505,10 @@ class WmsAccountingService
             $this->assertCategoryMapping($kategori);
 
             $nilai = $sisi === 'asal'
-                ? (float) AlokasiTransferGudang::where('detail_transfer_gudang_id', $detail->id)->sum('total_nilai')
+                ? (float) AlokasiTransferGudang::where('detail_transfer_gudang_id', $detail->id)->lockForUpdate()->sum('total_nilai')
                 : (float) AlokasiTransferGudang::where('detail_transfer_gudang_id', $detail->id)
                     ->join('wms_layer_persediaan as tujuan', 'tujuan.id', '=', 'alokasi_transfer_gudangs.inventory_layer_tujuan_id')
-                    ->sum(DB::raw('tujuan.initial_quantity * tujuan.unit_cost'));
+                    ->lockForUpdate()->sum(DB::raw('tujuan.initial_quantity * tujuan.unit_cost'));
 
             if ($nilai <= 0) {
                 continue;
@@ -401,7 +532,7 @@ class WmsAccountingService
         $total = round($tenagaKerja + $overhead, 2);
 
         if ($total <= 0) {
-            throw new RuntimeException('Serapan jam kerja tidak bernilai, jadi tidak ada yang dijurnal.');
+            throw new AturanBisnis('Serapan jam kerja tidak bernilai, jadi tidak ada yang dijurnal.');
         }
 
         $gudangId = $jamKerja->pesanan?->gudang_id ?? $jamKerja->pusatKerja?->gudang_id;
@@ -465,7 +596,7 @@ class WmsAccountingService
         }
 
         if ($totalHpp <= 0) {
-            throw new RuntimeException('Surat jalan tidak memiliki nilai harga pokok untuk dijurnal.');
+            throw new AturanBisnis('Surat jalan tidak memiliki nilai harga pokok untuk dijurnal.');
         }
 
         $this->line($lines, AccountingSetting::accountId(AccountingSetting::BEBAN_POKOK_PENJUALAN),
@@ -490,7 +621,7 @@ class WmsAccountingService
         $total = round((float) $faktur->grand_total, 2);
 
         if ($dpp <= 0) {
-            throw new RuntimeException('Faktur penjualan harus memiliki nilai DPP lebih besar dari nol.');
+            throw new AturanBisnis('Faktur penjualan harus memiliki nilai DPP lebih besar dari nol.');
         }
 
         $lines = [];
@@ -521,7 +652,7 @@ class WmsAccountingService
         $jumlah = round((float) $pembayaran->jumlah, 2);
 
         if ($jumlah <= 0 && round((float) $pembayaran->jumlah_uang_muka, 2) <= 0) {
-            throw new RuntimeException('Nilai penerimaan pembayaran harus lebih besar dari nol.');
+            throw new AturanBisnis('Nilai penerimaan pembayaran harus lebih besar dari nol.');
         }
 
         $uangMuka = round((float) $pembayaran->jumlah_uang_muka, 2);
@@ -553,43 +684,51 @@ class WmsAccountingService
         );
     }
 
+    public function postNotaReturPenjualan(ReturPenjualan $retur, string $tanggal): Jurnal
+    {
+        $this->periods->assertOpen($tanggal, 'Nota retur penjualan');
+        $ppn = round((float) $retur->total_ppn, 2);
+
+        $lines = [];
+        $this->line($lines, AccountingSetting::accountId(AccountingSetting::PPN_KELUARAN), $ppn, 0,
+            "Koreksi PPN keluaran {$retur->nomor}");
+        $this->barisPengembalian($lines, (float) $retur->ppn_porsi_piutang, (float) $retur->ppn_porsi_saldo, $retur->nomor);
+
+        return $this->post("NRJ-{$retur->nomor}", $tanggal, 'NOTA_RETUR_PENJUALAN', $retur->id,
+            "Nota retur penjualan {$retur->nomor_nota_retur} untuk {$retur->nomor}", $lines);
+    }
+
+    private function barisPengembalian(array &$lines, float $piutang, float $saldo, string $nomor): void
+    {
+        if ($piutang > 0) {
+            $this->line($lines, AccountingSetting::accountId(AccountingSetting::PIUTANG_USAHA), 0, $piutang,
+                "Pengurangan piutang {$nomor}");
+        }
+
+        if ($saldo > 0) {
+            $this->line($lines, AccountingSetting::accountId(AccountingSetting::UANG_MUKA_PELANGGAN), 0, $saldo,
+                "Saldo pelanggan dari {$nomor}");
+        }
+    }
+
     public function postReturPenjualan(ReturPenjualan $retur): Jurnal
     {
         $this->periods->assertOpen($retur->tanggal, 'Retur penjualan');
         $retur->loadMissing('details.bahan.tipeBarang', 'suratJalan');
 
         $dpp = round((float) $retur->total_dpp, 2);
-        $ppn = round((float) $retur->total_ppn, 2);
-        $total = round($dpp + $ppn, 2);
 
         if ($dpp <= 0) {
-            throw new RuntimeException('Retur penjualan harus memiliki nilai DPP lebih besar dari nol.');
+            throw new AturanBisnis('Retur penjualan harus memiliki nilai DPP lebih besar dari nol.');
         }
 
 
         $lines = [];
 
-        $faktur = $retur->faktur_penjualan_id ? FakturPenjualan::find($retur->faktur_penjualan_id) : null;
-        $adaPiutang = $faktur && $faktur->isTertagih();
-
-        if ($adaPiutang) {
-            if ($total > (float) $faktur->sisa_tagihan + 0.005) {
-                throw new RuntimeException(
-                    "Nilai retur {$retur->nomor} melebihi sisa tagihan faktur {$faktur->nomor}. "
-                    . 'Sistem ini belum punya mekanisme pengembalian uang ke pelanggan, jadi retur sebesar itu tidak bisa dijurnal.'
-                );
-            }
-
+        if ($retur->faktur_penjualan_id) {
             $this->line($lines, AccountingSetting::accountId(AccountingSetting::RETUR_PENJUALAN), $dpp, 0,
                 "Retur penjualan {$retur->nomor}");
-
-            if ($ppn > 0) {
-                $this->line($lines, AccountingSetting::accountId(AccountingSetting::PPN_KELUARAN), $ppn, 0,
-                    "Koreksi PPN keluaran {$retur->nomor}");
-            }
-
-            $this->line($lines, AccountingSetting::accountId(AccountingSetting::PIUTANG_USAHA), 0, $total,
-                "Pengurangan piutang {$retur->nomor}");
+            $this->barisPengembalian($lines, (float) $retur->porsi_piutang, (float) $retur->porsi_saldo, $retur->nomor);
         }
 
         $gudangId = $retur->suratJalan?->gudang_id;
@@ -645,7 +784,7 @@ class WmsAccountingService
             ->get();
 
         if ($layers->sum('remaining_quantity') < $quantity) {
-            throw new RuntimeException('Stok layer LPB tidak mencukupi untuk NPK ini.');
+            throw new AturanBisnis('Stok layer LPB tidak mencukupi untuk NPK ini.');
         }
 
         $remaining = $quantity;
@@ -706,21 +845,21 @@ class WmsAccountingService
         $this->periods->assertOpen($invoice->tanggal, 'Invoice supplier');
         $invoice->loadMissing(['receipts.lpb.details.kategori', 'receipts.lpb.serviceDetails.servicePoDetail.category']);
         if ($invoice->receipts->isEmpty()) {
-            throw new RuntimeException('Invoice harus memiliki minimal satu LPB.');
+            throw new AturanBisnis('Invoice harus memiliki minimal satu LPB.');
         }
 
         $lines = [];
         foreach ($invoice->receipts->flatMap(fn($receipt) => $receipt->lpb->details)->groupBy('id_kategori') as $details) {
             $category = $details->first()->kategori;
             $this->assertCategoryMapping($category);
-            $amount = $details->sum(fn($detail) => (float) $detail->jumlah_barang_diterima * (float) $detail->harga);
+            $amount = $details->sum(fn($detail) => $detail->jumlahDitagih() * (float) $detail->harga);
             $this->line($lines, $category->coa_clearing_lpb_id, $amount, 0, "Penyelesaian GRNI {$category->katnama}");
         }
         $jasaKapitalisasi = collect();
         foreach ($invoice->receipts->flatMap(fn($receipt) => $receipt->lpb->serviceDetails)->groupBy('servicePoDetail.service_category_id') as $details) {
             $category = $details->first()->servicePoDetail->category;
             if (!$category) {
-                throw new RuntimeException('Kategori jasa pada BAP tidak tersedia.');
+                throw new AturanBisnis('Kategori jasa pada BAP tidak tersedia.');
             }
             BaganAkun::assertUsable($category->grni_coa_id, [['LIABILITAS', 'KREDIT']], "GRNI jasa {$category->name}");
 
@@ -777,7 +916,7 @@ class WmsAccountingService
         BaganAkun::assertUsable($payment->coa_kas_bank_id, [['ASET', 'DEBIT']], 'kas/bank pembayaran', true);
         if ((float) $payment->uang_muka_dipakai > 0) {
             if (!$payment->sumberUangMuka) {
-                throw new RuntimeException('Sumber uang muka supplier tidak ditemukan.');
+                throw new AturanBisnis('Sumber uang muka supplier tidak ditemukan.');
             }
             BaganAkun::assertUsable($payment->sumberUangMuka->coa_selisih_id, [['ASET', 'DEBIT']], 'uang muka supplier');
         }
@@ -786,7 +925,7 @@ class WmsAccountingService
                 'PENDAPATAN_SELISIH' => [['PENDAPATAN', 'KREDIT']],
                 'BEBAN_SELISIH' => [['BEBAN', 'DEBIT']],
                 'UANG_MUKA_SUPPLIER' => [['ASET', 'DEBIT']],
-                default => throw new RuntimeException('Jenis selisih pembayaran tidak dikenali.'),
+                default => throw new AturanBisnis('Jenis selisih pembayaran tidak dikenali.'),
             };
             BaganAkun::assertUsable($payment->coa_selisih_id, $differencePairs, 'selisih pembayaran');
         }
@@ -823,10 +962,19 @@ class WmsAccountingService
         Jurnal::where('sumber_transaksi', $source)->where('reff_id', $referenceId)->delete();
     }
 
+    public function postPpnImpor(\App\Models\PpnImpor $impor, \App\Models\FakturPembelian $faktur): Jurnal
+    {
+        $lines = [];
+        $this->line($lines, AccountingSetting::accountId(AccountingSetting::PPN_IMPOR), (float) $impor->jumlah, 0, 'PPN Masukan Impor');
+        $this->line($lines, (int) $impor->coa_kas_bank_id, 0, (float) $impor->jumlah, 'Pembayaran PPN impor ke kas negara');
+
+        return $this->post("PIB-{$impor->nomor_pib}-{$impor->id}", $impor->tanggal, 'PPN_IMPOR', $impor->id, "PPN impor PIB {$impor->nomor_pib}, faktur {$faktur->no_invoice}", $lines);
+    }
+
     public function reverseAutomaticJournal(string $source, int $referenceId, string $reason): Jurnal
     {
-        if (!in_array($source, ['LPB', 'NPK', 'INVOICE_SUPPLIER', 'PELUNASAN_HUTANG', 'RETUR_PEMBELIAN'], true)) {
-            throw new RuntimeException('Jurnal otomatis harus dibatalkan melalui workflow dokumen sumber.');
+        if (!in_array($source, ['LPB', 'NPK', 'INVOICE_SUPPLIER', 'PELUNASAN_HUTANG', 'RETUR_PEMBELIAN', 'NOTA_RETUR_PEMBELIAN', 'NOTA_DISKON_PEMBELIAN', 'PPN_IMPOR'], true)) {
+            throw new AturanBisnis('Jurnal otomatis harus dibatalkan melalui workflow dokumen sumber.');
         }
         $this->periods->assertOpen(now(), 'Pembatalan dokumen sumber');
         $original = Jurnal::with('details')->where('sumber_transaksi', $source)
@@ -867,7 +1015,7 @@ class WmsAccountingService
         $debit = round($lines->sum('debit'), 2);
         $credit = round($lines->sum('kredit'), 2);
         if ($debit <= 0 || abs($debit - $credit) > 0.01) {
-            throw new RuntimeException("Jurnal {$number} tidak seimbang (debit {$debit}, kredit {$credit}).");
+            throw new AturanBisnis("Jurnal {$number} tidak seimbang (debit {$debit}, kredit {$credit}).");
         }
 
         $existing = Jurnal::where('sumber_transaksi', $source)->where('reff_id', $referenceId)->first();
@@ -896,7 +1044,7 @@ class WmsAccountingService
             return;
         }
         if (!$accountId) {
-            throw new RuntimeException("Mapping akun untuk {$description} belum diatur.");
+            throw new AturanBisnis("Mapping akun untuk {$description} belum diatur.");
         }
         $lines[] = [
             'coa_id' => $accountId,
@@ -910,7 +1058,7 @@ class WmsAccountingService
     private function assertCategoryMapping($category): void
     {
         if (!$category || !$category->coa_persediaan_id || !$category->coa_beban_id || !$category->coa_clearing_lpb_id) {
-            throw new RuntimeException('Mapping Persediaan, Pemakaian, dan GRNI pada kategori bahan belum lengkap.');
+            throw new AturanBisnis('Mapping Persediaan, Pemakaian, dan GRNI pada kategori bahan belum lengkap.');
         }
         BaganAkun::assertUsable($category->coa_persediaan_id, [['ASET', 'DEBIT']], 'persediaan kategori bahan');
         BaganAkun::assertUsable($category->coa_beban_id, [['BEBAN', 'DEBIT']], 'pemakaian kategori bahan');

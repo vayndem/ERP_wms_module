@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\FakturPembelian;
 use App\Models\KursPenutup;
@@ -9,7 +10,6 @@ use App\Models\RevaluasiKurs;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class RevaluasiKursService
 {
@@ -101,17 +101,22 @@ class RevaluasiKursService
     {
         return DB::transaction(function () use ($periode, $user) {
             if (RevaluasiKurs::where('periode', $periode)->exists()) {
-                throw new RuntimeException("Revaluasi kurs periode {$periode} sudah pernah diposting.");
+                throw new AturanBisnis("Revaluasi kurs periode {$periode} sudah pernah diposting.");
+            }
+
+            $lebihBaru = RevaluasiKurs::where('periode', '>', $periode)->max('periode');
+            if ($lebihBaru) {
+                throw new AturanBisnis("Periode {$lebihBaru} sudah direvaluasi. Revaluasi periode {$periode} yang lebih lama akan dihitung ganda dan tidak bisa diposting.");
             }
 
             $hasil = $this->hitung($periode);
 
             if ($hasil['baris']->isEmpty()) {
-                throw new RuntimeException('Tidak ada tagihan mata uang asing yang masih terbuka pada periode ini.');
+                throw new AturanBisnis('Tidak ada tagihan mata uang asing yang masih terbuka pada periode ini.');
             }
 
             if (!$hasil['siap']) {
-                throw new RuntimeException('Masih ada mata uang yang kurs penutupnya belum diisi.');
+                throw new AturanBisnis('Masih ada mata uang yang kurs penutupnya belum diisi.');
             }
 
             $tanggal = $this->akhirPeriode($periode);
