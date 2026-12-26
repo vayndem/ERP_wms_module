@@ -2,17 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\StoreKitRequest;
 use App\Http\Requests\StorePerakitanKitRequest;
 use App\Models\Bahan;
 use App\Models\Gudang;
 use App\Models\Kit;
 use App\Models\PerakitanKit;
+use App\Services\HargaTersembunyi;
 use App\Services\KittingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use RuntimeException;
 
 class KitController extends Controller
 {
@@ -24,13 +26,19 @@ class KitController extends Controller
 
         $gudangIds = $request->user()->accessibleGudangIds();
 
+        $perakitan = PerakitanKit::with('kit.bahanHasil', 'gudang')
+            ->whereIn('gudang_id', $gudangIds)
+            ->latest('id')->limit(25)->get();
+
+        if ($request->user()->cannot('lihatHarga')) {
+            HargaTersembunyi::dariModel($perakitan);
+        }
+
         return view('kit.index', [
             'kits' => Kit::with('bahanHasil', 'komponen.bahan')->orderBy('nama')->get(),
             'gudangs' => Gudang::whereIn('id', $gudangIds)->where('aktif', true)->orderBy('nama')->get(),
             'bahans' => Bahan::orderBy('nama')->limit(500)->get(),
-            'perakitan' => PerakitanKit::with('kit.bahanHasil', 'gudang')
-                ->whereIn('gudang_id', $gudangIds)
-                ->latest('id')->limit(25)->get(),
+            'perakitan' => $perakitan,
         ]);
     }
 
@@ -71,7 +79,9 @@ class KitController extends Controller
                 'success' => true,
                 'komponen' => $this->kitting->ketersediaan($kit, $gudangId, (float) $request->input('jumlah_kit', 1)),
             ]);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
     }
@@ -84,12 +94,17 @@ class KitController extends Controller
             $perakitan = $data['jenis'] === PerakitanKit::URAI
                 ? $this->kitting->urai($kit, (int) $data['gudang_id'], (float) $data['jumlah_kit'], $data['tanggal'], $data['catatan'] ?? null)
                 : $this->kitting->rakit($kit, (int) $data['gudang_id'], (float) $data['jumlah_kit'], $data['tanggal'], $data['catatan'] ?? null);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['perakitan' => $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('kit.index')->with('success',
-            "{$perakitan->nomor} diposting. Nilai " . number_format((float) $perakitan->nilai_total, 2, ',', '.') . '.');
+        $nilai = $request->user()->can('lihatHarga')
+            ? ' Nilai ' . number_format((float) $perakitan->nilai_total, 2, ',', '.') . '.'
+            : '';
+
+        return redirect()->route('kit.index')->with('success', "{$perakitan->nomor} diposting.{$nilai}");
     }
 
     public function destroy(Kit $kit)

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\StoreGelombangPengambilanRequest;
 use App\Models\GelombangPengambilan;
 use App\Models\Gudang;
@@ -9,7 +11,6 @@ use App\Models\User;
 use App\Services\GelombangPengambilanService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use RuntimeException;
 
 class GelombangPengambilanController extends Controller
 {
@@ -49,7 +50,9 @@ class GelombangPengambilanController extends Controller
                 $data['strategi'],
                 $data['catatan'] ?? null,
             );
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['gelombang' => $e->getMessage()]);
         }
 
@@ -66,7 +69,9 @@ class GelombangPengambilanController extends Controller
 
         try {
             $this->gelombang->rilis($gelombang, $petugas);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['gelombang' => $e->getMessage()]);
         }
 
@@ -80,7 +85,9 @@ class GelombangPengambilanController extends Controller
 
         try {
             $this->gelombang->selesaikan($gelombang);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['gelombang' => $e->getMessage()]);
         }
 
@@ -94,7 +101,9 @@ class GelombangPengambilanController extends Controller
 
         try {
             $this->gelombang->batalkan($gelombang);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['gelombang' => $e->getMessage()]);
         }
 

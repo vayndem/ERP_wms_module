@@ -5,13 +5,17 @@ namespace App\Http\Controllers;
 use App\Exports\GenericTableExport;
 use App\Models\DataPesanan;
 use App\Services\BomService;
+use App\Support\Rupiah;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Maatwebsite\Excel\Facades\Excel;
 
 class VariansPemakaianController extends Controller
 {
+    private const KOLOM_NILAI = ['harga_acuan', 'nilai_standar', 'nilai_aktual', 'selisih_nilai'];
+
     public function __construct(private BomService $bom) {}
 
     public function index(Request $request)
@@ -21,9 +25,9 @@ class VariansPemakaianController extends Controller
         $pesanan = $this->pesanan($request);
 
         return view('varians_pemakaian.index', [
-            'ringkasan' => $this->bom->ringkasan(),
+            'ringkasan' => $this->bom->ringkasan()->map(fn (array $baris) => $this->tanpaNilai($baris)),
             'pesanan' => $pesanan,
-            'varians' => $pesanan ? $this->bom->varians($pesanan) : null,
+            'varians' => $pesanan ? $this->varians($pesanan) : null,
             'pilihan' => DataPesanan::with('bahanHasil')
                 ->whereNotIn('status', [DataPesanan::DIBATALKAN])
                 ->orderByDesc('id')
@@ -39,16 +43,16 @@ class VariansPemakaianController extends Controller
         $pesanan = $this->pesanan($request);
         abort_if(!$pesanan, 404);
 
-        $varians = $this->bom->varians($pesanan);
+        $varians = $this->varians($pesanan);
 
         return Pdf::loadView('reports.table-pdf', [
             'title' => 'Varians Pemakaian ' . $pesanan->nomor,
             'columns' => $this->kolom(),
-            'rows' => $this->rows($varians),
+            'rows' => $this->rows($varians, true),
             'search' => '',
             'filters' => collect([
                 'Perintah Kerja' => $pesanan->nomor,
-                'Basis' => $this->angka($varians['basis'], 6),
+                'Basis' => $this->jumlah($varians['basis'], 4),
                 'BOM' => $varians['bom']?->kode ?? 'Tidak ada BOM aktif',
             ]),
             'generatedAt' => now(),
@@ -63,7 +67,7 @@ class VariansPemakaianController extends Controller
         abort_if(!$pesanan, 404);
 
         return Excel::download(
-            new GenericTableExport($this->kolom(), $this->rows($this->bom->varians($pesanan))),
+            new GenericTableExport($this->kolom(), $this->rows($this->varians($pesanan), false)),
             'varians-pemakaian-' . $pesanan->nomor . '-' . now()->format('Ymd-His') . '.xlsx'
         );
     }
@@ -75,38 +79,81 @@ class VariansPemakaianController extends Controller
         return $id ? DataPesanan::with('bahanHasil')->find($id) : null;
     }
 
-    private function kolom(): array
+    private function varians(DataPesanan $pesanan): array
     {
-        return [
-            ['key' => 'bahan', 'label' => 'Bahan', 'align' => 'left'],
-            ['key' => 'standar', 'label' => 'Standar', 'align' => 'right'],
-            ['key' => 'aktual', 'label' => 'Aktual', 'align' => 'right'],
-            ['key' => 'selisih', 'label' => 'Selisih', 'align' => 'right'],
-            ['key' => 'harga_acuan', 'label' => 'Harga Acuan', 'align' => 'right'],
-            ['key' => 'nilai_standar', 'label' => 'Nilai Standar', 'align' => 'right'],
-            ['key' => 'nilai_aktual', 'label' => 'Nilai Aktual', 'align' => 'right'],
-            ['key' => 'selisih_nilai', 'label' => 'Selisih Nilai', 'align' => 'right'],
-            ['key' => 'status', 'label' => 'Status', 'align' => 'left'],
-        ];
+        $varians = $this->bom->varians($pesanan);
+        $varians['baris'] = collect($varians['baris'])->map(fn (array $baris) => $this->tanpaNilai($baris));
+        $varians['total'] = $this->tanpaNilai($varians['total']);
+
+        return $varians;
     }
 
-    private function rows(array $varians): Collection
+    private function tanpaNilai(array $data): array
     {
-        return collect($varians['baris'])->map(fn ($baris) => [
+        if (Gate::allows('lihatHarga')) {
+            return $data;
+        }
+
+        return array_replace($data, array_fill_keys(array_keys(array_intersect_key($data, array_flip(self::KOLOM_NILAI))), null));
+    }
+
+    private function kolom(): array
+    {
+        $kolom = [
+            ['key' => 'bahan', 'label' => 'Bahan', 'align' => 'left'],
+            ['key' => 'standar', 'label' => 'Standar', 'align' => 'right', 'desimal' => 6],
+            ['key' => 'aktual', 'label' => 'Aktual', 'align' => 'right', 'desimal' => 6],
+            ['key' => 'selisih', 'label' => 'Selisih', 'align' => 'right', 'desimal' => 6],
+            ['key' => 'harga_acuan', 'label' => 'Harga Acuan', 'align' => 'right', 'desimal' => 2],
+            ['key' => 'nilai_standar', 'label' => 'Nilai Standar', 'align' => 'right', 'desimal' => 2],
+            ['key' => 'nilai_aktual', 'label' => 'Nilai Aktual', 'align' => 'right', 'desimal' => 2],
+            ['key' => 'selisih_nilai', 'label' => 'Selisih Nilai', 'align' => 'right', 'desimal' => 2],
+            ['key' => 'status', 'label' => 'Status', 'align' => 'left'],
+        ];
+
+        return Gate::allows('lihatHarga')
+            ? $kolom
+            : array_values(array_filter($kolom, fn (array $item) => !in_array($item['key'], self::KOLOM_NILAI, true)));
+    }
+
+    private function rows(array $varians, bool $teks): Collection
+    {
+        $kunci = array_flip(array_column($this->kolom(), 'key'));
+        $uang = fn ($nilai) => $teks ? Rupiah::angka($nilai) : round((float) $nilai, 2);
+        $kuantitas = fn ($nilai) => $teks ? $this->jumlah($nilai) : round((float) $nilai, 6);
+
+        $rows = collect($varians['baris'])->map(fn ($baris) => array_intersect_key([
             'bahan' => $baris['bahan'],
-            'standar' => $baris['standar'] === null ? '-' : $this->angka($baris['standar'], 6),
-            'aktual' => $this->angka($baris['aktual'], 6),
-            'selisih' => $baris['selisih'] === null ? '-' : $this->angka($baris['selisih'], 6),
-            'harga_acuan' => $baris['harga_acuan'] === null ? '-' : $this->angka($baris['harga_acuan'], 2),
-            'nilai_standar' => $baris['nilai_standar'] === null ? '-' : $this->angka($baris['nilai_standar'], 2),
-            'nilai_aktual' => $this->angka($baris['nilai_aktual'], 2),
-            'selisih_nilai' => $baris['selisih_nilai'] === null ? '-' : $this->angka($baris['selisih_nilai'], 2),
+            'standar' => $baris['standar'] === null ? '-' : $kuantitas($baris['standar']),
+            'aktual' => $kuantitas($baris['aktual']),
+            'selisih' => $baris['selisih'] === null ? '-' : $kuantitas($baris['selisih']),
+            'harga_acuan' => $baris['harga_acuan'] === null ? '-' : $uang($baris['harga_acuan']),
+            'nilai_standar' => $baris['nilai_standar'] === null ? '-' : $uang($baris['nilai_standar']),
+            'nilai_aktual' => $baris['nilai_aktual'] === null ? '-' : $uang($baris['nilai_aktual']),
+            'selisih_nilai' => $baris['selisih_nilai'] === null ? '-' : $uang($baris['selisih_nilai']),
             'status' => $baris['status'],
+        ], $kunci));
+
+        if (!Gate::allows('lihatHarga') || !$varians['bom'] || $rows->isEmpty()) {
+            return $rows;
+        }
+
+        return $rows->push([
+            'bahan' => 'Total',
+            'standar' => '',
+            'aktual' => '',
+            'selisih' => '',
+            'harga_acuan' => '',
+            'nilai_standar' => $uang($varians['total']['nilai_standar']),
+            'nilai_aktual' => $uang($varians['total']['nilai_aktual']),
+            'selisih_nilai' => $uang($varians['total']['selisih_nilai']),
+            'status' => '',
+            'ringkasan' => true,
         ]);
     }
 
-    private function angka(?float $nilai, int $desimal): string
+    private function jumlah(float $nilai, int $desimal = 6): string
     {
-        return number_format((float) $nilai, $desimal, ',', '.');
+        return rtrim(rtrim(number_format($nilai, $desimal, ',', '.'), '0'), ',');
     }
 }

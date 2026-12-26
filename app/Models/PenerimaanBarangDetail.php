@@ -22,6 +22,7 @@ class PenerimaanBarangDetail extends Model
         'nilai_awal',
         'jumlah_dipakai',
         'jumlah_tersisa',
+        'jumlah_retur',
         'flag_dipakai',
     ];
 
@@ -29,7 +30,8 @@ class PenerimaanBarangDetail extends Model
         'jumlah_barang_diterima' => 'decimal:6',
         'jumlah_dipakai' => 'decimal:6',
         'jumlah_tersisa' => 'decimal:6',
-        'harga' => 'decimal:2',
+        'jumlah_retur' => 'decimal:6',
+        'harga' => 'decimal:4',
         'nilai_awal' => 'decimal:2',
     ];
 
@@ -46,5 +48,10 @@ class PenerimaanBarangDetail extends Model
     public function lpb(): BelongsTo
     {
         return $this->belongsTo(PenerimaanBarang::class, 'id_lpb', 'id_lpb');
+    }
+
+    public function jumlahDitagih(): float
+    {
+        return max(0.0, round((float) $this->jumlah_barang_diterima - (float) $this->jumlah_retur, 6));
     }
 }

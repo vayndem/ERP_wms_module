@@ -17,7 +17,7 @@ class WmsTraceabilityController extends Controller
     public function storeLocation(StoreLokasiGudangRequest $request): RedirectResponse
     {
         $data = $request->validated();
-        abort_unless($request->user()->isSuperAdmin() || $request->user()->isWarehouse() || $request->user()->canAccessGudang((int) $data['gudang_id']), 403);
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->canAccessGudang((int) $data['gudang_id']), 403);
 
         LokasiGudang::create($data);
 

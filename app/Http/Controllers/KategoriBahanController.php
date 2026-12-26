@@ -26,6 +26,7 @@ class KategoriBahanController extends Controller
             ])->withExists(['bahan as dipakai_bahan', 'bahanByType as dipakai_bahan_tipe', 'lpbDetails as dipakai_lpb']);
 
             return datatables()->of($query)
+                ->whitelist(['katnama'])
                 ->addIndexColumn()
                 ->addColumn('tipe_pembebanan_nama', function ($row) {
                     return $row->tipePembebanan->nama_tipe ?? '-';

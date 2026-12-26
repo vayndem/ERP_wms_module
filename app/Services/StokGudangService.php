@@ -2,18 +2,29 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Bahan;
 use App\Models\LayerPersediaan;
 use App\Models\MutasiStok;
 use App\Models\StokGudang;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 class StokGudangService
 {
+    public function kunci(int $gudangId, array $bahanIds, array $gudangLain = []): void
+    {
+        $bahanIds = array_values(array_unique(array_map('intval', $bahanIds)));
+        sort($bahanIds);
+        Bahan::query()->whereIn('id', $bahanIds)->orderBy('id')->lockForUpdate()->pluck('id');
+        StokGudang::whereIn('gudang_id', array_unique([$gudangId, ...array_map('intval', $gudangLain)]))
+            ->whereIn('bahan_id', $bahanIds)->orderBy('bahan_id')->orderBy('gudang_id')->lockForUpdate()->pluck('id');
+    }
+
     public function saldo(int $gudangId, int $bahanId): StokGudang
     {
+        Bahan::query()->whereKey($bahanId)->lockForUpdate()->value('id');
+
         StokGudang::insertOrIgnore([
             'gudang_id' => $gudangId,
             'bahan_id' => $bahanId,
@@ -42,7 +53,7 @@ class StokGudangService
 
     public function masuk(int $gudangId, int $bahanId, float $jumlah, float $harga, string $jenis, string $referensi, int $referensiId, ?string $keterangan = null, bool $affectGlobal = true, ?int $userId = null): StokGudang
     {
-        if ($jumlah <= 0) throw new RuntimeException('Jumlah stok masuk harus lebih besar dari nol.');
+        if ($jumlah <= 0) throw new AturanBisnis('Jumlah stok masuk harus lebih besar dari nol.');
         $saldo = $this->saldo($gudangId, $bahanId);
         $sebelum = (float) $saldo->stok_tersedia;
         $saldo->update(['stok_tersedia' => $sebelum + $jumlah]);
@@ -53,11 +64,11 @@ class StokGudangService
 
     public function keluar(int $gudangId, int $bahanId, float $jumlah, float $harga, string $jenis, string $referensi, int $referensiId, ?string $keterangan = null, bool $affectGlobal = true, ?int $userId = null): StokGudang
     {
-        if ($jumlah <= 0) throw new RuntimeException('Jumlah stok keluar harus lebih besar dari nol.');
+        if ($jumlah <= 0) throw new AturanBisnis('Jumlah stok keluar harus lebih besar dari nol.');
         $saldo = $this->saldo($gudangId, $bahanId);
         $sebelum = (float) $saldo->stok_tersedia;
         if ($sebelum - (float) $saldo->stok_direservasi + 0.000001 < $jumlah) {
-            throw new RuntimeException('Stok bebas gudang tidak mencukupi.');
+            throw new AturanBisnis('Stok bebas gudang tidak mencukupi.');
         }
         $saldo->update(['stok_tersedia' => $sebelum - $jumlah]);
         if ($affectGlobal) Bahan::whereKey($bahanId)->decrement('stok_onhand', $jumlah);
@@ -95,6 +106,7 @@ class StokGudangService
 
     public function ambilLayer(int $gudangId, int $bahanId, float $jumlah, $tanggal, array $statuses = ['AVAILABLE']): array
     {
+        $this->kunci($gudangId, [$bahanId]);
         $layers = LayerPersediaan::where('gudang_id', $gudangId)->where('bahan_id', $bahanId)
             ->whereIn('stock_status', $statuses)
             ->where(function ($query) {
@@ -105,7 +117,7 @@ class StokGudangService
             ->where('remaining_quantity', '>', 0)->whereDate('transaction_date', '<=', $tanggal)
             ->orderBy('transaction_date')->orderBy('id')->lockForUpdate()->get();
         if ((float) $layers->sum('remaining_quantity') + 0.000001 < $jumlah) {
-            throw new RuntimeException($this->pesanLayerTidakCukup($gudangId, $bahanId, $tanggal, $statuses));
+            throw new AturanBisnis($this->pesanLayerTidakCukup($gudangId, $bahanId, $tanggal, $statuses));
         }
         $remaining = $jumlah;
         $allocations = [];

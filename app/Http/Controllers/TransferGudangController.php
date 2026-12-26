@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PenjagaDokumen;
 use App\Http\Requests\StoreTransferGudangRequest;
 use App\Http\Requests\UpdateTransferGudangRequest;
 use App\Http\Requests\ReceiveTransferGudangRequest;
@@ -76,6 +77,7 @@ class TransferGudangController extends Controller
             $d = $r->validated();
             $details = $d['details'];
             unset($d['details']);
+            $this->kunciStatus($transferGudang, TransferGudang::DRAFT);
             $transferGudang->update($d);
             $transferGudang->details()->delete();
             $transferGudang->details()->createMany($details);
@@ -85,13 +87,19 @@ class TransferGudangController extends Controller
     public function destroy(TransferGudang $transferGudang)
     {
         $this->authorize('delete', $transferGudang);
-        $transferGudang->delete();
+        DB::transaction(function () use ($transferGudang) {
+            $this->kunciStatus($transferGudang, TransferGudang::DRAFT);
+            $transferGudang->delete();
+        });
         return redirect()->route('transfer-gudangs.index')->with('success', 'Draft transfer dihapus.');
     }
     public function submit(TransferGudang $transferGudang)
     {
         $this->authorize('submit', $transferGudang);
-        $transferGudang->update(['status' => TransferGudang::DIAJUKAN, 'diajukan_oleh' => Auth::id(), 'diajukan_pada' => now()]);
+        DB::transaction(function () use ($transferGudang) {
+            $this->kunciStatus($transferGudang, TransferGudang::DRAFT);
+            $transferGudang->update(['status' => TransferGudang::DIAJUKAN, 'diajukan_oleh' => Auth::id(), 'diajukan_pada' => now()]);
+        });
         return back()->with('success', 'Transfer diajukan.');
     }
     public function confirm(TransferGudang $transferGudang)
@@ -106,6 +114,11 @@ class TransferGudangController extends Controller
         $this->service->terima($transferGudang, $data['received'] ?? [], $data['notes'] ?? null, $data['locations'] ?? [], $request->user()->id);
         return back()->with('success', 'Transfer diterima; stok tujuan dan selisih penerimaan telah dicatat.');
     }
+    private function kunciStatus(TransferGudang $transfer, string $status): void
+    {
+        PenjagaDokumen::kunci($transfer, fn(TransferGudang $d) => $d->status === $status, 'Transfer yang sudah diajukan atau dikirim tidak bisa diubah atau dihapus.');
+    }
+
     private function formData(): array
     {
         $user = request()->user();

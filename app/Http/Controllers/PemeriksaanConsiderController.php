@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PenjagaDokumen;
 use App\Http\Requests\StorePemeriksaanConsiderRequest;
 use App\Http\Requests\UpdatePemeriksaanConsiderRequest;
 use App\Models\Bahan;
@@ -55,6 +56,7 @@ class PemeriksaanConsiderController extends Controller
             $d = $r->validated();
             $details = $d['details'];
             unset($d['details']);
+            $this->kunciDraf($pemeriksaanConsider);
             $pemeriksaanConsider->update($d);
             $pemeriksaanConsider->details()->delete();
             $pemeriksaanConsider->details()->createMany($details);
@@ -64,7 +66,10 @@ class PemeriksaanConsiderController extends Controller
     public function destroy(PemeriksaanConsider $pemeriksaanConsider)
     {
         $this->authorize('delete', $pemeriksaanConsider);
-        $pemeriksaanConsider->delete();
+        DB::transaction(function () use ($pemeriksaanConsider) {
+            $this->kunciDraf($pemeriksaanConsider);
+            $pemeriksaanConsider->delete();
+        });
         return redirect()->route('pemeriksaan-considers.index')->with('success', 'Draft pemeriksaan dihapus.');
     }
     public function confirm(PemeriksaanConsider $pemeriksaanConsider)
@@ -73,6 +78,11 @@ class PemeriksaanConsiderController extends Controller
         $this->service->konfirmasi($pemeriksaanConsider);
         return back()->with('success', 'Pemeriksaan dikonfirmasi. Keputusan rusak bersifat final.');
     }
+    private function kunciDraf(PemeriksaanConsider $pemeriksaan): void
+    {
+        PenjagaDokumen::kunci($pemeriksaan, fn(PemeriksaanConsider $d) => $d->status === PemeriksaanConsider::DRAFT, 'Pemeriksaan yang sudah dikonfirmasi tidak bisa diubah atau dihapus.');
+    }
+
     private function formData(): array
     {
         return ['consider' => Gudang::where('jenis', Gudang::CONSIDER)->where('aktif', true)->get(), 'normal' => Gudang::where('jenis', Gudang::NORMAL)->where('aktif', true)->get(), 'rusak' => Gudang::where('jenis', Gudang::RUSAK)->where('aktif', true)->get(), 'bahans' => Bahan::orderBy('nama')->get()];

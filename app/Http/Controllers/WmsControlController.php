@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Bahan;
 use App\Models\AccountingSetting;
 use App\Models\BaganAkun;
@@ -13,6 +14,8 @@ use App\Models\FakturPembelian;
 use App\Models\BiayaTambahan;
 use App\Models\PenerimaanBarang;
 use App\Models\PemakaianBarang;
+use App\Models\PermintaanPersetujuan;
+use App\Services\PersetujuanOperasiService;
 use App\Models\PesananPengambilan;
 use App\Models\PemeriksaanKualitas;
 use App\Models\SaranPengisianUlang;
@@ -26,7 +29,7 @@ class WmsControlController extends Controller
     {
         try {
             return AccountingSetting::accountId(AccountingSetting::BIAYA_MASIH_HARUS_DIBAYAR);
-        } catch (\RuntimeException) {
+        } catch (AturanBisnis) {
             return null;
         }
     }
@@ -39,6 +42,9 @@ class WmsControlController extends Controller
         $warehouseIds = $user->isProduction() ? $user->accessibleGudangIds() : Gudang::pluck('id')->all();
         $mayControlFinance = $user->can('controlInventoryFinance');
         $mayMatchInvoice = $user->can('matchSupplierInvoice');
+
+        $menungguLpb = $mayControlFinance ? PermintaanPersetujuan::referensiMenunggu(PersetujuanOperasiService::REVERSE_LPB, PenerimaanBarang::class) : [];
+        $menungguNpk = $mayControlFinance ? PermintaanPersetujuan::referensiMenunggu(PersetujuanOperasiService::REVERSE_NPK, PemakaianBarang::class) : [];
 
         return view('wms_control.index', [
             'locations' => LokasiGudang::with('gudang')->whereIn('gudang_id', $warehouseIds)->orderBy('code')->limit(100)->get(),
@@ -59,8 +65,8 @@ class WmsControlController extends Controller
             'invoices' => $mayMatchInvoice ? FakturPembelian::where('status', '!=', FakturPembelian::VOID)->latest()->limit(30)->get() : collect(),
             'creditAccounts' => $mayControlFinance ? BaganAkun::where('is_active', true)->where('is_postable', true)->whereIn('kategori_akun', ['LIABILITAS', 'ASET'])->orderBy('kode_akun')->get() : collect(),
             'creditAccountDefault' => $mayControlFinance ? $this->akunLawanLandedCost() : null,
-            'reversibleLpbs' => $mayControlFinance ? PenerimaanBarang::where('status', PenerimaanBarang::POSTED)->where(fn ($query) => $query->whereNull('document_type')->orWhere('document_type', '!=', 'SERVICE_BAP'))->whereDoesntHave('invoiceReceipts')->latest()->limit(20)->get() : collect(),
-            'reversibleNpks' => $mayControlFinance ? PemakaianBarang::where('status', PemakaianBarang::POSTED)->latest()->limit(20)->get() : collect(),
+            'reversibleLpbs' => $mayControlFinance ? PenerimaanBarang::where('status', PenerimaanBarang::POSTED)->where(fn ($query) => $query->whereNull('document_type')->orWhere('document_type', '!=', 'SERVICE_BAP'))->whereDoesntHave('invoiceReceipts')->latest()->limit(20)->get()->each(fn (PenerimaanBarang $dokumen) => $dokumen->setAttribute('menunggu_pembalikan', in_array($dokumen->id, $menungguLpb))) : collect(),
+            'reversibleNpks' => $mayControlFinance ? PemakaianBarang::where('status', PemakaianBarang::POSTED)->latest()->limit(20)->get()->each(fn (PemakaianBarang $dokumen) => $dokumen->setAttribute('menunggu_pembalikan', in_array($dokumen->id, $menungguNpk))) : collect(),
         ]);
     }
 }

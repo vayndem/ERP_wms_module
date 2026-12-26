@@ -2,7 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\DokumenTerkunci;
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
+use App\Services\PenjagaDokumen;
 use App\Http\Requests\ApproveStockOpnameRequest;
+use App\Http\Requests\BatalkanStockOpnameRequest;
 use App\Http\Requests\StoreCycleCountRequest;
 use App\Http\Requests\StoreStockOpnameRequest;
 use App\Http\Requests\UpdateStockOpnameRequest;
@@ -24,6 +29,10 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class StockOpnameController extends Controller
 {
+    private const TIDAK_BISA_DIUBAH = 'Hanya draf atau opname yang ditolak yang dapat diubah.';
+
+    private const BELUM_DIAJUKAN = 'Hanya stock opname yang menunggu approval yang dapat diputuskan.';
+
     public function __construct(private StockOpnameService $service, private AccountingPeriodService $periods, private DocumentNumberService $numbers, private CycleCountService $siklus) {}
 
     public function index(Request $request)
@@ -37,17 +46,22 @@ class StockOpnameController extends Controller
                 ->when($request->user()->isProduction(), fn($builder) => $builder->whereIn('warehouse_id', $warehouseIds))
                 ->latest('cutoff_at');
             return datatables()->of($query)
+                ->whitelist(['number', 'cutoff_at', 'status', 'warehouse_name', 'details_count'])
+                ->filterColumn('details_count', fn () => null)
+                ->orderColumn('warehouse_name', fn ($builder, $arah) => $builder->orderBy(\App\Models\Gudang::select('nama')->whereColumn((new \App\Models\Gudang)->qualifyColumn('id'), $builder->qualifyColumn('warehouse_id')), $arah))
                 ->filterColumn('warehouse_name', fn($builder, $keyword) => $builder->whereHas(
                     'warehouse',
                     fn($warehouse) => $warehouse->where('nama', 'like', "%{$keyword}%")
                 ))
                 ->addColumn('warehouse_name', fn($row) => $row->warehouse->nama ?? '-')
-                ->addColumn('can_update', fn($row) => $request->user()->can('update', $row))
-                ->addColumn('can_delete', fn($row) => $request->user()->can('delete', $row))
-                ->addColumn('can_submit', fn($row) => $request->user()->can('submit', $row))
-                ->addColumn('can_approve', fn($row) => $request->user()->can('approve', $row))
-                ->addColumn('can_reject', fn($row) => $request->user()->can('reject', $row))
-                ->addColumn('can_post', fn($row) => $request->user()->can('post', $row))
+                ->addColumn('can_update', fn($row) => $request->user()->can('update', $row) && $row->bisaDiubah())
+                ->addColumn('can_delete', fn($row) => $request->user()->can('delete', $row) && $row->bisaDihapus())
+                ->addColumn('can_submit', fn($row) => $request->user()->can('submit', $row) && $row->bisaDiajukan())
+                ->addColumn('can_approve', fn($row) => $request->user()->can('approve', $row) && $row->bisaDiputuskan())
+                ->addColumn('can_reject', fn($row) => $request->user()->can('reject', $row) && $row->bisaDiputuskan())
+                ->addColumn('can_post', fn($row) => $request->user()->can('post', $row) && $row->bisaDiposting())
+                ->addColumn('can_recount', fn($row) => $request->user()->can('recount', $row) && $row->bisaDihitungUlang())
+                ->addColumn('can_cancel', fn($row) => $request->user()->can('cancel', $row) && $row->bisaDibatalkan())
                 ->make(true);
         }
         return view('stock_opname.index');
@@ -106,7 +120,9 @@ class StockOpnameController extends Controller
                 $data['cutoff_at'],
                 $data['notes'] ?? null,
             );
-        } catch (\RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['siklus' => $e->getMessage()]);
         }
 
@@ -126,6 +142,7 @@ class StockOpnameController extends Controller
     public function edit(StockOpname $stockOpname)
     {
         $this->authorize('update', $stockOpname);
+        DokumenTerkunci::jika(!$stockOpname->bisaDiubah(), self::TIDAK_BISA_DIUBAH);
         return view('stock_opname.edit', array_merge($this->formData(), ['opname' => $stockOpname->load('details')]));
     }
 
@@ -135,6 +152,7 @@ class StockOpnameController extends Controller
             $data = $request->validated();
             $this->periods->assertOpen($data['cutoff_at'], 'Stock opname');
             abort_unless($request->user()->canAccessGudang((int) $data['warehouse_id'], 'opname'), 403);
+            PenjagaDokumen::kunci($stockOpname, fn (StockOpname $d) => $d->bisaDiubah(), self::TIDAK_BISA_DIUBAH);
             $stockOpname->update([
                 'warehouse_id' => $data['warehouse_id'],
                 'cutoff_at' => $data['cutoff_at'],
@@ -150,7 +168,10 @@ class StockOpnameController extends Controller
     public function destroy(StockOpname $stockOpname)
     {
         $this->authorize('delete', $stockOpname);
-        $stockOpname->delete();
+        DB::transaction(function () use ($stockOpname) {
+            PenjagaDokumen::kunci($stockOpname, fn (StockOpname $d) => $d->bisaDihapus(), 'Hanya draf stock opname yang dapat dihapus.');
+            $stockOpname->delete();
+        });
         return response()->json(['success' => true, 'message' => 'Draft stock opname berhasil dihapus.']);
     }
 
@@ -158,6 +179,7 @@ class StockOpnameController extends Controller
     {
         $this->authorize('submit', $stockOpname);
         DB::transaction(function () use ($stockOpname) {
+            PenjagaDokumen::kunci($stockOpname, fn (StockOpname $d) => $d->bisaDiajukan(), 'Hanya draf atau opname yang ditolak yang dapat dikirim.');
             $this->service->confirmPhysical($stockOpname);
             $stockOpname->update(['status' => StockOpname::SUBMITTED, 'submitted_by' => Auth::id(), 'submitted_at' => now()]);
         });
@@ -167,7 +189,7 @@ class StockOpnameController extends Controller
     public function approve(ApproveStockOpnameRequest $request, StockOpname $stockOpname)
     {
         DB::transaction(function () use ($request, $stockOpname) {
-            $locked = StockOpname::lockForUpdate()->findOrFail($stockOpname->id);
+            $locked = PenjagaDokumen::kunci($stockOpname, fn (StockOpname $d) => $d->bisaDiputuskan(), self::BELUM_DIAJUKAN);
             $this->service->confirmValuation($locked, $request->validated('items', []));
             $locked->update([
                 'status' => StockOpname::APPROVED,
@@ -183,12 +205,15 @@ class StockOpnameController extends Controller
     {
         $this->authorize('reject', $stockOpname);
         abort_if(trim((string) $request->input('approval_note')) === '', 422, 'Catatan penolakan wajib diisi.');
-        $stockOpname->update([
-            'status' => StockOpname::REJECTED,
-            'approved_by' => Auth::id(),
-            'approved_at' => now(),
-            'approval_note' => $request->validated('approval_note')
-        ]);
+        DB::transaction(function () use ($request, $stockOpname) {
+            PenjagaDokumen::kunci($stockOpname, fn (StockOpname $d) => $d->bisaDiputuskan(), self::BELUM_DIAJUKAN);
+            $stockOpname->update([
+                'status' => StockOpname::REJECTED,
+                'approved_by' => Auth::id(),
+                'approved_at' => now(),
+                'approval_note' => $request->validated('approval_note')
+            ]);
+        });
         return response()->json(['success' => true, 'message' => 'Stock opname dikembalikan untuk diperbaiki.']);
     }
 
@@ -197,6 +222,19 @@ class StockOpnameController extends Controller
         $this->authorize('post', $stockOpname);
         $this->service->post($stockOpname);
         return response()->json(['success' => true, 'message' => 'Stock opname berhasil diposting ke stok dan jurnal.']);
+    }
+
+    public function recount(StockOpname $stockOpname)
+    {
+        $this->authorize('recount', $stockOpname);
+        $this->service->hitungUlang($stockOpname);
+        return response()->json(['success' => true, 'message' => 'Stok sistem sudah diambil ulang. Opname kembali menjadi draf; periksa jumlah fisik lalu kirim lagi.']);
+    }
+
+    public function cancel(BatalkanStockOpnameRequest $request, StockOpname $stockOpname)
+    {
+        $this->service->batalkan($stockOpname, $request->validated('approval_note'));
+        return response()->json(['success' => true, 'message' => 'Stock opname dibatalkan.']);
     }
 
     public function reportPdf(StockOpname $stockOpname)
@@ -372,7 +410,8 @@ class StockOpnameController extends Controller
         $opname->details()->delete();
         foreach ($items as $item) {
             $bahan = Bahan::whereKey($item['bahan_id'])->firstOrFail();
-            $saldo = StokGudang::where('gudang_id', $opname->warehouse_id)->where('bahan_id', $bahan->id)->firstOrFail();
+            $saldo = StokGudang::where('gudang_id', $opname->warehouse_id)->where('bahan_id', $bahan->id)->first()
+                ?? throw new AturanBisnis("{$bahan->nama} belum punya stok di gudang ini, jadi belum bisa diopname.");
             $opname->details()->create([
                 'bahan_id' => $bahan->id,
                 'system_quantity' => $saldo->stok_tersedia,

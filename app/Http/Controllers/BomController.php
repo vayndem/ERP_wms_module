@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\StoreBomRequest;
 use App\Http\Requests\UpdateBomStatusRequest;
 use App\Models\Bahan;
 use App\Models\Bom;
 use App\Services\BomService;
 use Illuminate\Http\Request;
-use RuntimeException;
 
 class BomController extends Controller
 {
@@ -36,7 +37,9 @@ class BomController extends Controller
     {
         try {
             $bom = $this->bom->buat($request->validated(), $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withInput()->withErrors(['bom' => $e->getMessage()]);
         }
 
@@ -47,7 +50,9 @@ class BomController extends Controller
     {
         try {
             $this->bom->ubahStatus($bom, $request->validated()['status']);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['bom' => $e->getMessage()]);
         }
 
@@ -60,7 +65,9 @@ class BomController extends Controller
 
         try {
             $this->bom->hapus($bom);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['bom' => $e->getMessage()]);
         }
 

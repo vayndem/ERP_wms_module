@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\BaganAkun;
 use App\Models\KategoriBahan;
@@ -9,10 +10,10 @@ use App\Models\PemakaianBarang;
 use App\Models\PenerimaanBarang;
 use App\Models\PermintaanPersetujuan;
 use App\Models\ReturPembelian;
+use App\Models\TransferGudang;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class PersetujuanOperasiService
 {
@@ -21,10 +22,12 @@ class PersetujuanOperasiService
     public const REVERSE_RETUR = 'REVERSE_RETUR';
     public const COA_UBAH = 'COA_UBAH';
     public const COA_MAPPING = 'COA_MAPPING';
+    public const HAPUS_SELISIH = 'HAPUS_SELISIH';
 
     public function __construct(
         private DocumentNumberService $numbers,
         private InventoryReversalService $reversals,
+        private WmsAccountingService $akuntansi,
     ) {}
 
     public function ajukan(
@@ -38,30 +41,38 @@ class PersetujuanOperasiService
     ): PermintaanPersetujuan {
         $this->assertSubJenisDikenal($jenis, $subJenis);
 
-        if ($referensi) {
-            $tertunda = PermintaanPersetujuan::pending()
-                ->where('referensi_type', $referensi::class)
-                ->where('referensi_id', $referensi->getKey())
-                ->where('sub_jenis', $subJenis)
-                ->exists();
+        return DB::transaction(function () use ($jenis, $subJenis, $ringkasan, $payload, $alasan, $pemohon, $referensi) {
+            if ($referensi) {
+                $terkini = $referensi->newQuery()->whereKey($referensi->getKey())->lockForUpdate()->first();
 
-            if ($tertunda) {
-                throw new RuntimeException('Permintaan serupa untuk dokumen ini masih menunggu persetujuan.');
+                if ($jenis === PermintaanPersetujuan::PEMBALIKAN_DOKUMEN && $terkini?->status === $referensi::REVERSED) {
+                    throw new AturanBisnis('Dokumen ini sudah dibalik.');
+                }
+
+                $tertunda = PermintaanPersetujuan::pending()
+                    ->where('referensi_type', $referensi::class)
+                    ->where('referensi_id', $referensi->getKey())
+                    ->where('sub_jenis', $subJenis)
+                    ->exists();
+
+                if ($tertunda) {
+                    throw new AturanBisnis('Permintaan serupa untuk dokumen ini masih menunggu persetujuan.');
+                }
             }
-        }
 
-        return PermintaanPersetujuan::create([
-            'nomor' => $this->numbers->internal('APR', 'PRS'),
-            'jenis' => $jenis,
-            'sub_jenis' => $subJenis,
-            'referensi_type' => $referensi?->getMorphClass(),
-            'referensi_id' => $referensi?->getKey(),
-            'ringkasan' => $ringkasan,
-            'payload' => $payload,
-            'status' => PermintaanPersetujuan::PENDING,
-            'alasan' => $alasan,
-            'diminta_oleh' => $pemohon->id,
-        ]);
+            return PermintaanPersetujuan::create([
+                'nomor' => $this->numbers->internal('APR', 'PRS'),
+                'jenis' => $jenis,
+                'sub_jenis' => $subJenis,
+                'referensi_type' => $referensi?->getMorphClass(),
+                'referensi_id' => $referensi?->getKey(),
+                'ringkasan' => $ringkasan,
+                'payload' => $payload,
+                'status' => PermintaanPersetujuan::PENDING,
+                'alasan' => $alasan,
+                'diminta_oleh' => $pemohon->id,
+            ]);
+        });
     }
 
     public function setujui(PermintaanPersetujuan $permintaan, User $pemutus, ?string $catatan = null): PermintaanPersetujuan
@@ -72,7 +83,7 @@ class PersetujuanOperasiService
             $terkunci = PermintaanPersetujuan::lockForUpdate()->findOrFail($permintaan->id);
 
             if (!$terkunci->isPending()) {
-                throw new RuntimeException('Permintaan ini sudah diputuskan sebelumnya.');
+                throw new AturanBisnis('Permintaan ini sudah diputuskan sebelumnya.');
             }
 
             $this->jalankan($terkunci, $pemutus->id);
@@ -93,7 +104,7 @@ class PersetujuanOperasiService
         $this->assertDapatDiputuskan($permintaan, $pemutus);
 
         if (!$permintaan->isPending()) {
-            throw new RuntimeException('Permintaan ini sudah diputuskan sebelumnya.');
+            throw new AturanBisnis('Permintaan ini sudah diputuskan sebelumnya.');
         }
 
         $permintaan->update([
@@ -109,7 +120,7 @@ class PersetujuanOperasiService
     private function assertDapatDiputuskan(PermintaanPersetujuan $permintaan, User $pemutus): void
     {
         if ((int) $permintaan->diminta_oleh === (int) $pemutus->id) {
-            throw new RuntimeException('Pemohon tidak boleh menyetujui permintaannya sendiri.');
+            throw new AturanBisnis('Pemohon tidak boleh menyetujui permintaannya sendiri.');
         }
     }
 
@@ -118,11 +129,12 @@ class PersetujuanOperasiService
         $dikenal = match ($jenis) {
             PermintaanPersetujuan::PEMBALIKAN_DOKUMEN => [self::REVERSE_LPB, self::REVERSE_NPK, self::REVERSE_RETUR],
             PermintaanPersetujuan::PERUBAHAN_COA => [self::COA_UBAH, self::COA_MAPPING],
+            PermintaanPersetujuan::SELISIH_TRANSFER => [self::HAPUS_SELISIH],
             default => [],
         };
 
         if (!in_array($subJenis, $dikenal, true)) {
-            throw new RuntimeException('Jenis permintaan persetujuan tidak dikenal.');
+            throw new AturanBisnis('Jenis permintaan persetujuan tidak dikenal.');
         }
     }
 
@@ -144,11 +156,13 @@ class PersetujuanOperasiService
             self::REVERSE_RETUR => $this->reversals->reverseReturPembelian(
                 ReturPembelian::findOrFail($permintaan->referensi_id),
                 (string) $permintaan->alasan,
-                $userId
+                $userId,
+                $payload['nota_coretax_dibatalkan'] ?? null
             ),
+            self::HAPUS_SELISIH => $this->akuntansi->postSelisihTransfer(TransferGudang::findOrFail($permintaan->referensi_id)),
             self::COA_UBAH => $this->terapkanPerubahanCoa($permintaan, $payload),
             self::COA_MAPPING => $this->terapkanMapping($payload),
-            default => throw new RuntimeException('Jenis permintaan persetujuan tidak dikenal.'),
+            default => throw new AturanBisnis('Jenis permintaan persetujuan tidak dikenal.'),
         };
     }
 

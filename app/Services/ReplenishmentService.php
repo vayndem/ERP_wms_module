@@ -2,15 +2,16 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Bahan;
 use App\Models\MaterialRequest;
 use App\Models\MutasiStok;
+use App\Models\PemakaianBarang;
 use App\Models\PengaturanBahanGudang;
 use App\Models\RequestDetail;
 use App\Models\SaranPengisianUlang;
 use App\Models\LayerPersediaan;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class ReplenishmentService
 {
@@ -24,6 +25,9 @@ class ReplenishmentService
         $pemakaian = MutasiStok::whereIn('gudang_id', $settings->pluck('gudang_id')->unique())
             ->whereIn('bahan_id', $settings->pluck('bahan_id')->unique())
             ->where('tanggal', '>=', $sejak)
+            ->where('jenis_mutasi', 'not like', 'REVERSAL%')
+            ->whereNot(fn ($query) => $query->where('jenis_referensi', 'NPK')
+                ->whereIn('referensi_id', PemakaianBarang::where('status', PemakaianBarang::REVERSED)->select('id')))
             ->groupBy('gudang_id', 'bahan_id')
             ->selectRaw('gudang_id, bahan_id, SUM(jumlah_keluar) as total')
             ->get()
@@ -90,10 +94,10 @@ class ReplenishmentService
         return DB::transaction(function () use ($suggestion, $userId) {
             $suggestion = SaranPengisianUlang::lockForUpdate()->findOrFail($suggestion->id);
             if ($suggestion->status !== SaranPengisianUlang::OPEN) {
-                throw new RuntimeException('Saran pengisian ulang ini sudah diproses.');
+                throw new AturanBisnis('Saran pengisian ulang ini sudah diproses.');
             }
             if ((float) $suggestion->suggested_quantity <= 0) {
-                throw new RuntimeException('Saran tanpa jumlah usulan tidak dapat dijadikan request.');
+                throw new AturanBisnis('Saran tanpa jumlah usulan tidak dapat dijadikan request.');
             }
 
             $berjalan = SaranPengisianUlang::where('gudang_id', $suggestion->gudang_id)
@@ -103,7 +107,7 @@ class ReplenishmentService
                 ->with('materialRequest:id,no_request')
                 ->first();
             if ($berjalan) {
-                throw new RuntimeException("Bahan ini masih punya request berjalan ({$berjalan->materialRequest->no_request}).");
+                throw new AturanBisnis("Bahan ini masih punya request berjalan ({$berjalan->materialRequest->no_request}).");
             }
 
             $bahan = Bahan::findOrFail($suggestion->bahan_id);

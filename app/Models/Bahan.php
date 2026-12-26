@@ -58,4 +58,13 @@ class Bahan extends Model
             ? round($stockQuantity * (float) $this->berat_kecil, 6)
             : null;
     }
+
+    public function scopeDiBawahPlanning($query, ?int $gudangId = null)
+    {
+        $onHand = StokGudang::query()->selectRaw('COALESCE(SUM(stok_tersedia), 0)')
+            ->whereColumn('stok_gudangs.bahan_id', 'bahans.id')
+            ->when($gudangId, fn ($stok) => $stok->where('gudang_id', $gudangId));
+
+        return $query->whereRaw("({$onHand->toSql()}) < bahans.planning", $onHand->getBindings());
+    }
 }

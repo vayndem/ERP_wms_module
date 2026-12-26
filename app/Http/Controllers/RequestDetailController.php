@@ -38,6 +38,7 @@ class RequestDetailController extends Controller
             }
 
             return datatables()->of($query)
+                ->whitelist(['id', 'nama_barang', 'jumlah_acc', 'realisasi'])
                 ->addColumn('id_permintaan', function ($row) {
                     return $row->id;
                 })

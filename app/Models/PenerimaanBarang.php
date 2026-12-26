@@ -73,8 +73,18 @@ class PenerimaanBarang extends Model
     }
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'cancelled_at' => 'datetime',
         'putaway_at' => 'datetime',
     ];
+
+    public function bisaDiubah(): bool
+    {
+        return $this->status === self::DRAFT;
+    }
+
+    public function scopeBerlaku($query)
+    {
+        return $query->whereNotIn($this->qualifyColumn('status'), [self::REVERSED, self::CANCELLED]);
+    }
 }

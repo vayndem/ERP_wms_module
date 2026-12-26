@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\PembalikanDokumen;
 use App\Models\Bahan;
 use App\Models\FakturPembelian;
@@ -14,7 +15,6 @@ use App\Models\PesananPembelianDetail;
 use App\Models\ReturPembelian;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class InventoryReversalService
 {
@@ -33,11 +33,14 @@ class InventoryReversalService
             $actorId = $userId ?? Auth::id();
             $npk = PemakaianBarang::lockForUpdate()->findOrFail($npk->id);
             $this->assertNotReversed('NPK', $npk->id);
-            if ($npk->status !== PemakaianBarang::POSTED) throw new RuntimeException('Hanya NPK posted yang dapat dibalik.');
+            if ($npk->status !== PemakaianBarang::POSTED) throw new AturanBisnis('Hanya NPK posted yang dapat dibalik.');
             $unitCost = (float) $npk->harga_satuan;
             $quantity = (float) $npk->jumlah_stok > 0 ? (float) $npk->jumlah_stok : (float) $npk->jumlah;
-            if ($quantity <= 0) throw new RuntimeException('Jumlah NPK tidak valid untuk reversal.');
-            $pesananProduksi = $npk->data_pesanan_id ? \App\Models\DataPesanan::find($npk->data_pesanan_id) : null;
+            if ($quantity <= 0) throw new AturanBisnis('Jumlah NPK tidak valid untuk reversal.');
+            $pesananProduksi = $npk->data_pesanan_id ? \App\Models\DataPesanan::lockForUpdate()->find($npk->data_pesanan_id) : null;
+            if ($pesananProduksi?->status === \App\Models\DataPesanan::DIBATALKAN) {
+                throw new AturanBisnis("Perintah kerja {$pesananProduksi->nomor} sudah dibatalkan dan biayanya sudah dihapus buku, jadi NPK-nya tidak bisa dibalik.");
+            }
             if ($pesananProduksi) {
                 $this->dataPesanan->hapusBiaya($pesananProduksi, \App\Models\DataPesananBiaya::NPK, (int) $npk->id);
             }
@@ -56,13 +59,18 @@ class InventoryReversalService
             $actorId = $userId ?? Auth::id();
             $lpb = PenerimaanBarang::with('details')->lockForUpdate()->findOrFail($lpb->id);
             $this->assertNotReversed('LPB', $lpb->id);
-            if ($lpb->status !== PenerimaanBarang::POSTED) throw new RuntimeException('Hanya LPB posted aktif yang dapat dibalik.');
-            if ($lpb->invoiceReceipts()->exists()) throw new RuntimeException('LPB sudah ditagih. Void invoice terlebih dahulu.');
+            if ($lpb->status !== PenerimaanBarang::POSTED) throw new AturanBisnis('Hanya LPB posted aktif yang dapat dibalik.');
+            if ($lpb->invoiceReceipts()->exists()) throw new AturanBisnis('LPB sudah ditagih. Void invoice terlebih dahulu.');
+            $detailIds = $lpb->details->pluck('id');
+            $sudahDipilahQc = LayerPersediaan::whereIn('source_id', $detailIds)->where(fn ($query) => $query
+                ->where('source_type', 'like', 'QC_REJECT_%')
+                ->orWhere(fn ($ditolak) => $ditolak->where('source_type', 'LPB_DETAIL')->where('stock_status', 'QC_HOLD')))->exists();
+            if ($sudahDipilahQc) throw new AturanBisnis("LPB {$lpb->id_lpb} punya barang yang ditolak QC dan tidak bisa dibalik. Gunakan retur pembelian.");
 
             foreach ($lpb->details as $detail) {
                 $layer = LayerPersediaan::where('source_type', 'LPB_DETAIL')->where('source_id', $detail->id)->lockForUpdate()->firstOrFail();
                 if (abs((float) $layer->initial_quantity - (float) $layer->remaining_quantity) > 0.000001) {
-                    throw new RuntimeException("Stok LPB {$lpb->id_lpb} sudah digunakan dan tidak dapat dibalik langsung.");
+                    throw new AturanBisnis("Stok LPB {$lpb->id_lpb} sudah digunakan dan tidak dapat dibalik langsung.");
                 }
                 $this->stock->keluar((int) $lpb->gudang_id, (int) $detail->id_bahan, (float) $detail->jumlah_barang_diterima, (float) $detail->harga, 'REVERSAL_LPB', 'LPB', $lpb->id, $reason, true, $actorId);
                 $layer->update(['remaining_quantity' => 0, 'stock_status' => 'REVERSED']);
@@ -83,31 +91,42 @@ class InventoryReversalService
         });
     }
 
-    public function reverseReturPembelian(ReturPembelian $retur, string $reason, ?int $userId = null): PembalikanDokumen
+    public function reverseReturPembelian(ReturPembelian $retur, string $reason, ?int $userId = null, ?string $notaDibatalkan = null): PembalikanDokumen
     {
         $this->periods->assertOpen(now(), 'Reversal retur pembelian');
-        return DB::transaction(function () use ($retur, $reason, $userId) {
+        return DB::transaction(function () use ($retur, $reason, $userId, $notaDibatalkan) {
             $actorId = $userId ?? Auth::id();
             $retur = ReturPembelian::with('details')->lockForUpdate()->findOrFail($retur->id);
             $this->assertNotReversed('RETUR_PEMBELIAN', $retur->id);
-            if ($retur->status !== ReturPembelian::POSTED) throw new RuntimeException('Hanya retur pembelian posted yang dapat dibalik.');
-            if ($retur->advance_payment_id) {
-                $advance = PembayaranFaktur::lockForUpdate()->findOrFail($retur->advance_payment_id);
-                if ($advance->pemakaianUangMuka()->exists()) {
-                    throw new RuntimeException('Uang muka dari retur ini sudah dipakai pada pembayaran lain; batalkan pembayaran yang memakai uang muka tersebut terlebih dahulu.');
+            if ($retur->status !== ReturPembelian::POSTED) throw new AturanBisnis('Hanya retur pembelian posted yang dapat dibalik.');
+            if ($retur->status_nota === ReturPembelian::NOTA_DISETUJUI && $notaDibatalkan !== $retur->nomor_nota_retur) {
+                throw new AturanBisnis("Nota retur {$retur->nomor_nota_retur} sudah disetujui dan pembatalannya di Coretax belum dikonfirmasi pada permintaan ini. Tolak permintaan ini, lalu ajukan ulang dengan konfirmasi.");
+            }
+            $uangMuka = array_filter([$retur->advance_payment_id, $retur->ppn_advance_payment_id]);
+            foreach ($uangMuka as $uangMukaId) {
+                if (PembayaranFaktur::lockForUpdate()->findOrFail($uangMukaId)->pemakaianUangMuka()->lockForUpdate()->exists()) {
+                    throw new AturanBisnis('Uang muka dari retur ini sudah dipakai pada pembayaran lain; batalkan pembayaran yang memakai uang muka tersebut terlebih dahulu.');
                 }
             }
             $lpb = PenerimaanBarang::lockForUpdate()->findOrFail($retur->lpb_id);
+            if (!$retur->invoice_id && $lpb->no_invoice) {
+                throw new AturanBisnis("LPB retur ini sudah ditagih di faktur {$lpb->no_invoice} tanpa barang yang diretur. Batalkan faktur itu dulu.");
+            }
+
+            $this->stock->kunci((int) $lpb->gudang_id, PenerimaanBarangDetail::whereIn('id', $retur->details->pluck('lpb_detail_id'))->pluck('id_bahan')->all(),
+                LayerPersediaan::whereIn('id', $retur->details->pluck('inventory_layer_id')->filter())->pluck('gudang_id')->all());
 
             foreach ($retur->details as $detail) {
                 $lpbDetail = PenerimaanBarangDetail::lockForUpdate()->findOrFail($detail->lpb_detail_id);
-                $layer = LayerPersediaan::where('source_type', 'LPB_DETAIL')->where('source_id', $lpbDetail->id)->lockForUpdate()->firstOrFail();
+                $layer = $detail->inventory_layer_id
+                    ? LayerPersediaan::lockForUpdate()->findOrFail($detail->inventory_layer_id)
+                    : LayerPersediaan::where('source_type', 'LPB_DETAIL')->where('source_id', $lpbDetail->id)->lockForUpdate()->firstOrFail();
                 $layer->update(['remaining_quantity' => (float) $layer->remaining_quantity + (float) $detail->jumlah_retur]);
                 $lpbDetail->update([
                     'jumlah_retur' => max(0, (float) $lpbDetail->jumlah_retur - (float) $detail->jumlah_retur),
                     'jumlah_tersisa' => (float) $lpbDetail->jumlah_tersisa + (float) $detail->jumlah_retur,
                 ]);
-                $this->stock->masuk((int) $lpb->gudang_id, (int) $lpbDetail->id_bahan, (float) $detail->jumlah_retur, (float) $detail->harga, 'REVERSAL_RETUR_PEMBELIAN', 'RETUR_PEMBELIAN', $retur->id, $reason, true, $actorId);
+                $this->stock->masuk((int) $layer->gudang_id, (int) $lpbDetail->id_bahan, (float) $detail->jumlah_retur, (float) $detail->harga, 'REVERSAL_RETUR_PEMBELIAN', 'RETUR_PEMBELIAN', $retur->id, $reason, true, $actorId);
             }
 
             if ($retur->invoice_id) {
@@ -117,11 +136,11 @@ class InventoryReversalService
                 $invoice->update([
                     'grand_total' => $restoredGrandTotal,
                     'sisa_tagihan' => $restoredSisaTagihan,
-                    'status' => FakturPembelian::paymentStatus($restoredGrandTotal, (float) $invoice->payments()->sum('total_transaksi_pengurang_hutang')),
+                    'status' => FakturPembelian::paymentStatus($restoredGrandTotal, (float) $invoice->payments()->lockForUpdate()->sum('total_transaksi_pengurang_hutang')),
                 ]);
             }
-            if ($retur->advance_payment_id) {
-                PembayaranFaktur::whereKey($retur->advance_payment_id)->update([
+            if ($uangMuka) {
+                PembayaranFaktur::whereKey($uangMuka)->update([
                     'status' => PembayaranFaktur::VOID,
                     'voided_by' => $actorId,
                     'voided_at' => now(),
@@ -130,6 +149,9 @@ class InventoryReversalService
             }
 
             $journal = $this->accounting->reverseAutomaticJournal('RETUR_PEMBELIAN', $retur->id, "Reversal retur pembelian {$retur->no_retur}: {$reason}");
+            if ($retur->ppn_journal_id) {
+                $this->accounting->reverseAutomaticJournal('NOTA_RETUR_PEMBELIAN', $retur->id, "Reversal nota retur {$retur->no_retur}: {$reason}");
+            }
             $retur->update(['status' => ReturPembelian::REVERSED]);
             return $this->record('RETUR_PEMBELIAN', $retur->id, $reason, $journal->id, $actorId);
         });
@@ -137,7 +159,7 @@ class InventoryReversalService
 
     private function assertNotReversed(string $type, int $id): void
     {
-        if (PembalikanDokumen::where('document_type', $type)->where('document_id', $id)->exists()) throw new RuntimeException('Dokumen sudah pernah dibalik.');
+        if (PembalikanDokumen::where('document_type', $type)->where('document_id', $id)->exists()) throw new AturanBisnis('Dokumen sudah pernah dibalik.');
     }
 
     private function record(string $type, int $id, string $reason, int $journalId, ?int $userId): PembalikanDokumen

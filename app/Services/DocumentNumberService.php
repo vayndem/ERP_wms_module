@@ -27,6 +27,15 @@ class DocumentNumberService
         return $this->formatFinansial($marker, $date, $this->increment($namespace, $period));
     }
 
+    public function pembayaran(CarbonInterface|string|null $date = null): string
+    {
+        do {
+            $nomor = $this->financial('PY', $date);
+        } while (DB::table('wms_pembayaran_faktur')->where('payment_number', $nomor)->exists());
+
+        return $nomor;
+    }
+
     public function internal(string $prefix, string $sub, CarbonInterface|string|null $date = null): string
     {
         [$namespace, $period, $date, $prefix, $sub] = $this->kunciInternal($prefix, $sub, $date);
