@@ -16,3 +16,6 @@ Legenda status ada di [backlog](README.md#legenda-status).
 | AUT-008 | Token Sanctum dicabut saat akun dinonaktifkan | ✅ | `UserAccountService::nonaktifkan`, `tests/Feature/AuthCelahTest.php` | — |
 | AUT-009 | Lihat layout guest di Chrome dan Safari nyata, termasuk tautan "Lupa password?" di mode gelap | ⬜ | `resources/views/layouts/guest.blade.php` | — |
 | AUT-010 | Pastikan perilaku sesi habis non-AJAX (halaman biasa, 419 pada POST form) mengarah ke login dengan pesan yang jelas; belum diverifikasi, `withExceptions()` tidak punya handler khusus | ⬜ | `bootstrap/app.php` | — |
+| AUT-011 | Dokumen yang sudah diposting atau diproses tidak bisa diubah siapa pun, termasuk Super Admin; izin tombol mengikuti status; dua proses bersamaan hanya satu yang jalan | ✅ | `PenjagaDokumen`, `tests/Feature/Gelombang1DokumenTest.php` | — |
+| AUT-012 | Petugas gudang hanya bertindak di gudang tugasnya; pembagian gudang hanya oleh Super Admin; lampiran aset dan surat keluar barang dibatasi | ✅ | `User::bolehBertindakDiGudang`, `tests/Feature/Gelombang1AksesTest.php` | — |
+| AUT-013 | Sesi lama dan cookie "ingat saya" putus setelah password diganti atau direset; galat database tidak tampil ke pengguna | ✅ | `bootstrap/app.php`, `Gelombang1AksesTest`, `Gelombang1PerbaikanTest` | — |

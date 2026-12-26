@@ -7,11 +7,13 @@
                 <h3 class="text-2xl font-bold">Perintah Kerja Produksi</h3>
                 <p class="text-base-content/60">Produksi selalu untuk pesanan pelanggan. Biaya material dan jasa menumpuk di sini sampai barangnya dikirim.</p>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+                @can('lihatHarga')
                 <div class="rounded-lg border border-base-300 px-4 py-2 text-end">
                     <div class="text-xs uppercase text-base-content/60">Barang Dalam Proses</div>
-                    <div class="text-xl font-bold">Rp {{ number_format($totalWip, 0, ',', '.') }}</div>
+                    <div class="text-xl font-bold"><x-angka :n="$totalWip" /></div>
                 </div>
+                @endcan
                 @can('create', App\Models\DataPesanan::class)
                     <a href="{{ route('data-pesanan.create') }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus"></i> Perintah Kerja Baru</a>
                 @endcan
@@ -47,7 +49,7 @@
                         <tr>
                             <th>Nomor</th><th>Tanggal</th><th>Pelanggan</th><th>Produk</th>
                             <th class="text-end">Rencana</th><th class="text-end">Selesai</th><th class="text-end">Terkirim</th>
-                            <th class="text-end">Saldo WIP</th><th>Status</th>
+                            @can('lihatHarga')<th class="text-end">Saldo WIP</th>@endcan<th>Status</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -60,13 +62,13 @@
                                 <td class="text-end">{{ number_format($baris->jumlah_rencana, 2, ',', '.') }}</td>
                                 <td class="text-end">{{ number_format($baris->jumlah_selesai, 2, ',', '.') }}</td>
                                 <td class="text-end">{{ number_format($baris->jumlah_terkirim, 2, ',', '.') }}</td>
-                                <td class="text-end font-semibold">Rp {{ number_format($saldoWip[$baris->id] ?? 0, 0, ',', '.') }}</td>
+                                @can('lihatHarga')<td class="text-end font-semibold"><x-angka :n="$saldoWip[$baris->id] ?? 0" /></td>@endcan
                                 <td>
-                                    <span class="badge {{ $baris->status === 'DITUTUP' ? 'badge-success' : ($baris->status === 'DIBATALKAN' ? 'badge-error' : ($baris->status === 'SELESAI' ? 'badge-info' : 'badge-warning')) }}">{{ $baris->status }}</span>
+                                    <span class="badge {{ $baris->status === 'DITUTUP' ? 'badge-success' : ($baris->status === 'DIBATALKAN' ? 'badge-error' : ($baris->status === 'SELESAI' ? 'badge-info' : 'badge-warning')) }}"><x-kode :nilai="$baris->status" /></span>
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="py-6 text-center text-base-content/50">Belum ada perintah kerja.</td></tr>
+                            <tr><td colspan="{{ auth()->user()->can('lihatHarga') ? 9 : 8 }}" class="py-6 text-center text-base-content/50">Belum ada perintah kerja.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

@@ -23,18 +23,25 @@ class StoreAsetRequest extends FormRequest
             'location' => 'nullable|string|max:150',
             'responsible_person' => 'nullable|string|max:150',
             'condition' => 'required|in:BAIK,PERLU_SERVIS,RUSAK',
-            'acquisition_date' => 'required|date',
+            'acquisition_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', Rule::when($this->input('acquisition_type') === 'CASH', 'before_or_equal:today')],
             'acquisition_type' => 'required|in:OPENING_BALANCE,CASH,CREDIT,GRANT,CORRECTION',
             'acquisition_credit_coa_id' => 'required|exists:wms_bagan_akun,id',
-            'acquisition_cost' => 'required|numeric|min:0.01',
-            'residual_value' => 'required|numeric|min:0|lte:acquisition_cost',
+            'acquisition_cost' => 'required|numeric|decimal:0,2|min:0.01',
+            'residual_value' => 'required|numeric|decimal:0,2|min:0|lte:acquisition_cost',
             'useful_life_months' => 'nullable|integer|min:1|max:1200',
             'depreciation_method' => ['nullable', Rule::in([Aset::STRAIGHT_LINE, Aset::DECLINING_BALANCE])],
             'kelompok_fiskal' => ['nullable', Rule::in(array_keys(Aset::KELOMPOK_FISKAL))],
             'metode_penyusutan_fiskal' => ['nullable', Rule::in([Aset::STRAIGHT_LINE, Aset::DECLINING_BALANCE])],
-            'depreciation_start_date' => 'nullable|date',
-            'opening_accumulated_depreciation' => 'nullable|numeric|min:0|lte:acquisition_cost',
+            'depreciation_start_date' => 'nullable|date_format:Y-m-d|after_or_equal:1900-01-01',
+            'opening_accumulated_depreciation' => 'nullable|numeric|decimal:0,2|min:0|lte:acquisition_cost',
             'notes' => 'nullable|string|max:2000',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'acquisition_date.before_or_equal' => 'Tanggal perolehan tunai tidak boleh di masa depan. Isi hari ini atau tanggal sebelumnya.',
         ];
     }
 

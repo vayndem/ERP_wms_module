@@ -12,7 +12,7 @@ class SaranPengisianUlang extends Model
 
     protected $table = 'wms_saran_pengisian_ulang';
     protected $guarded = ['id'];
-    protected $casts = ['calculated_at' => 'date'];
+    protected $casts = ['calculated_at' => 'date:Y-m-d'];
 
     public function gudang()
     {

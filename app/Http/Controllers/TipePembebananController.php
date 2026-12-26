@@ -20,6 +20,7 @@ class TipePembebananController extends Controller
             $query = TipePembebanan::query();
 
             return datatables()->of($query)
+                ->whitelist(['nama_tipe', 'keterangan'])
                 ->addIndexColumn()
                 ->addColumn('can_update', function ($row) use ($request) {
                     return $request->user()->can('update', $row);

@@ -10,12 +10,12 @@
                 </p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('kinerja-sales.pdf', request()->query()) }}" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a href="{{ route('kinerja-sales.excel', request()->query()) }}" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-ekspor">
+                    <a aria-label="Unduh PDF" href="{{ route('kinerja-sales.pdf', request()->query()) }}" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                    <a aria-label="Unduh Excel" href="{{ route('kinerja-sales.excel', request()->query()) }}" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                </div>
             </div>
         </div>
 
@@ -45,7 +45,7 @@
             ] as [$label, $nilai])
                 <div class="card border border-base-300 bg-base-100 p-4 shadow-sm">
                     <div class="text-xs uppercase text-base-content/60">{{ $label }}</div>
-                    <div class="mt-1 text-lg font-bold">Rp {{ number_format($nilai, 0, ',', '.') }}</div>
+                    <div class="mt-1 text-lg font-bold"><x-angka :n="$nilai" /></div>
                 </div>
             @endforeach
         </div>
@@ -75,14 +75,14 @@
                                     @endif
                                 </td>
                                 <td class="text-end">{{ $baris['jumlah_pesanan'] }}</td>
-                                <td class="text-end">{{ number_format($baris['nilai_pesanan'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$baris['nilai_pesanan']" :rp="false" /></td>
                                 <td class="text-end">{{ $baris['jumlah_faktur'] }}</td>
-                                <td class="text-end">{{ number_format($baris['penjualan'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$baris['penjualan']" :rp="false" /></td>
                                 <td class="text-end {{ $baris['retur'] > 0 ? 'text-error' : '' }}">
-                                    {{ number_format($baris['retur'], 0, ',', '.') }}
+                                    <x-angka :n="$baris['retur']" :rp="false" />
                                 </td>
-                                <td class="text-end font-semibold">{{ number_format($baris['penjualan_bersih'], 0, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format($baris['piutang_beredar'], 0, ',', '.') }}</td>
+                                <td class="text-end font-semibold"><x-angka :n="$baris['penjualan_bersih']" :rp="false" /></td>
+                                <td class="text-end"><x-angka :n="$baris['piutang_beredar']" :rp="false" /></td>
                             </tr>
                         @empty
                             <tr>
@@ -97,12 +97,12 @@
                             <tr class="font-semibold">
                                 <td>Total</td>
                                 <td class="text-end">{{ $laporan['total']['jumlah_pesanan'] }}</td>
-                                <td class="text-end">{{ number_format($laporan['total']['nilai_pesanan'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$laporan['total']['nilai_pesanan']" :rp="false" /></td>
                                 <td class="text-end">{{ $laporan['total']['jumlah_faktur'] }}</td>
-                                <td class="text-end">{{ number_format($laporan['total']['penjualan'], 0, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format($laporan['total']['retur'], 0, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format($laporan['total']['penjualan_bersih'], 0, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format($laporan['total']['piutang_beredar'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$laporan['total']['penjualan']" :rp="false" /></td>
+                                <td class="text-end"><x-angka :n="$laporan['total']['retur']" :rp="false" /></td>
+                                <td class="text-end"><x-angka :n="$laporan['total']['penjualan_bersih']" :rp="false" /></td>
+                                <td class="text-end"><x-angka :n="$laporan['total']['piutang_beredar']" :rp="false" /></td>
                             </tr>
                         </tfoot>
                     @endif

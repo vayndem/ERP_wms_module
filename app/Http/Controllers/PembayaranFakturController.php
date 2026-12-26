@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\NotaDiskonPembelian;
 use App\Models\FakturPembelian;
 use App\Models\PembayaranFaktur;
 use App\Models\Jurnal;
@@ -26,6 +27,7 @@ class PembayaranFakturController extends Controller
         $this->authorize('viewAny', PembayaranFaktur::class);
 
         $advances = PembayaranFaktur::with('invoice')
+            ->withSum('pemakaianUangMuka as pemakaian_uang_muka_agregat', 'uang_muka_dipakai')
             ->where('status', PembayaranFaktur::POSTED)
             ->where('jenis_selisih', 'UANG_MUKA_SUPPLIER')
             ->where(fn($query) => $query
@@ -54,11 +56,11 @@ class PembayaranFakturController extends Controller
 
         $invoiceDetail = DB::transaction(function () use ($validated, $user) {
             $invoice = FakturPembelian::lockForUpdate()->findOrFail($validated['invoice_lpb_id']);
-            abort_if($invoice->status === FakturPembelian::VOID || (float) $invoice->sisa_tagihan <= 0, 422, 'Invoice sudah batal atau tidak memiliki sisa tagihan.');
+            abort_if(!$invoice->bisaDibayar(), 422, 'Invoice sudah batal, masih menunggu persetujuan, atau tidak memiliki sisa tagihan.');
 
             $cashAndTax = (float) $validated['jumlah_pembayaran'] + (float) $validated['potongan_pph'];
-            $maximumPph = round((float) $invoice->dasar_pph * (float) $invoice->tarif_pph / 100, 2);
-            $recordedPph = (float) $invoice->payments()->sum('potongan_pph');
+            $maximumPph = round($invoice->dasarPphBerlaku() * (float) $invoice->tarif_pph / 100, 2);
+            $recordedPph = (float) $invoice->payments()->lockForUpdate()->sum('potongan_pph');
             abort_if(
                 $recordedPph + (float) $validated['potongan_pph'] > $maximumPph + 0.01,
                 422,
@@ -139,7 +141,7 @@ class PembayaranFakturController extends Controller
             );
 
             $payment = PembayaranFaktur::create([
-                'payment_number'                   => $validated['payment_number'],
+                'payment_number'                   => $this->numbers->pembayaran($validated['tanggal_pembayaran']),
                 'invoice_lpb_id'                   => $invoice->id,
                 'supplier_id'                      => $invoice->kode_supplier,
                 'tanggal_pembayaran'                => $validated['tanggal_pembayaran'],
@@ -160,7 +162,7 @@ class PembayaranFakturController extends Controller
                 'finance_user_id'                   => $user->id,
             ]);
 
-            $totalBayarAkumulasi = $invoice->payments()->sum('total_transaksi_pengurang_hutang');
+            $totalBayarAkumulasi = $invoice->payments()->lockForUpdate()->sum('total_transaksi_pengurang_hutang');
             $sisaTagihan = $invoice->grand_total - $totalBayarAkumulasi;
 
             $statusCode = FakturPembelian::paymentStatus((float) $invoice->grand_total, (float) $totalBayarAkumulasi);
@@ -170,7 +172,7 @@ class PembayaranFakturController extends Controller
                 'total_pembayaran'  => $totalBayarAkumulasi,
                 'sisa_tagihan'      => $sisaTagihan,
                 'status'            => $statusCode,
-                'pph'               => $invoice->payments()->sum('potongan_pph'),
+                'pph'               => $invoice->payments()->lockForUpdate()->sum('potongan_pph'),
             ]);
 
             $this->accounting->postPayment($payment);
@@ -182,6 +184,7 @@ class PembayaranFakturController extends Controller
             'success' => true,
             'message' => 'Transaksi pembayaran berhasil dicatat dan diposting ke Jurnal COA.',
             'data'    => $invoiceDetail,
+            'payment_number' => $invoiceDetail->payment_number,
             'next_document_number' => $this->numbers->preview(DocumentNumberService::FINANCIAL, 'PY'),
         ], 201);
     }
@@ -194,6 +197,12 @@ class PembayaranFakturController extends Controller
         $this->authorize('voidPayment', $invoice);
 
         abort_if($payment->status === PembayaranFaktur::VOID, 422, 'Pembayaran ini sudah dibatalkan sebelumnya.');
+        $nota = NotaDiskonPembelian::where('payment_id', $payment->id)->value('nomor');
+        abort_if(
+            $nota !== null,
+            422,
+            "Uang muka ini berasal dari nota diskon pemasok {$nota}; batalkan nota diskon itu, bukan dari sini."
+        );
         abort_if(
             $payment->coa_kas_bank_id === null && $payment->jenis_selisih === 'UANG_MUKA_SUPPLIER',
             422,
@@ -218,7 +227,7 @@ class PembayaranFakturController extends Controller
                 'void_reason' => 'Dibatalkan melalui sistem',
             ]);
 
-            $totalBayarAkumulasi = $invoice->payments()->sum('total_transaksi_pengurang_hutang');
+            $totalBayarAkumulasi = $invoice->payments()->lockForUpdate()->sum('total_transaksi_pengurang_hutang');
             $sisaTagihan = $invoice->grand_total - $totalBayarAkumulasi;
 
             $statusCode = FakturPembelian::paymentStatus((float) $invoice->grand_total, (float) $totalBayarAkumulasi);
@@ -228,7 +237,7 @@ class PembayaranFakturController extends Controller
                 'total_pembayaran'  => $totalBayarAkumulasi,
                 'sisa_tagihan'      => $sisaTagihan,
                 'status'            => $statusCode,
-                'pph'               => $invoice->payments()->sum('potongan_pph'),
+                'pph'               => $invoice->payments()->lockForUpdate()->sum('potongan_pph'),
             ]);
         });
 

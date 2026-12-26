@@ -17,6 +17,7 @@
     <link rel="icon" type="image/svg+xml" href="{{ asset('assets/images/icon/favicon.svg') }}" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="{{ asset('assets/vendor/remixicon/fonts/remixicon.css') }}">
+    <script>window.wmsLabelKode = @json(require resource_path('label-kode.php'));</script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     @stack('styles')
@@ -29,6 +30,16 @@
     <div class="wrapper">
         @include('layouts.template.sidebar')
         @include('layouts.template.navbar')
+
+        @if ($errors->any())
+            <div id="wms-validation-errors" hidden>
+                @foreach ($errors->messages() as $field => $messages)
+                    @foreach ($messages as $message)
+                        <span data-field-error="{{ $field }}">{{ $message }}</span>
+                    @endforeach
+                @endforeach
+            </div>
+        @endif
 
         @yield('content')
         @include('layouts.template.page-help')

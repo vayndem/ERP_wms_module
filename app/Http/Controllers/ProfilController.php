@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\UpdateProfilRequest;
 use App\Http\Requests\UpdatePasswordSendiriRequest;
 use App\Models\LogAudit;
 use App\Models\User;
 use App\Services\UserAccountService;
 use Illuminate\Http\Request;
-use RuntimeException;
 
 class ProfilController extends Controller
 {
@@ -40,7 +41,9 @@ class ProfilController extends Controller
 
         try {
             $this->akun->gantiPassword($request->user(), $validated['password_lama'], $validated['password']);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['password_lama' => $e->getMessage()]);
         }
 

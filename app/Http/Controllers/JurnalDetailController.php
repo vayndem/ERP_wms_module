@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PenjagaDokumen;
 use App\Models\Jurnal;
 use App\Models\JurnalDetail;
 use App\Http\Requests\StoreJurnalDetailRequest;
@@ -15,7 +16,7 @@ class JurnalDetailController extends Controller
         $validated = $request->validated();
 
         $detail = DB::transaction(function () use ($validated) {
-            $jurnal = Jurnal::findOrFail($validated['jurnal_id']);
+            $jurnal = $this->kunciDraf(Jurnal::findOrFail($validated['jurnal_id']));
 
             $item = JurnalDetail::create([
                 'jurnal_id'  => $jurnal->id,
@@ -51,6 +52,7 @@ class JurnalDetailController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($validated, $detail, $jurnal) {
+            $this->kunciDraf($jurnal);
             $detail->update([
                 'coa_id'     => $validated['coa_id'],
                 'debit'      => $validated['debit'],
@@ -82,6 +84,7 @@ class JurnalDetailController extends Controller
         $this->authorize('update', $jurnal);
 
         DB::transaction(function () use ($detail, $jurnal) {
+            $this->kunciDraf($jurnal);
             $detail->delete();
 
             $totalDebit = $jurnal->details()->sum('debit');
@@ -97,5 +100,10 @@ class JurnalDetailController extends Controller
             'success' => true,
             'message' => 'Baris detail jurnal berhasil dihapus.'
         ]);
+    }
+
+    private function kunciDraf(Jurnal $jurnal): Jurnal
+    {
+        return PenjagaDokumen::kunci($jurnal, fn(Jurnal $j) => $j->bisaDiubah(), 'Baris jurnal hanya bisa diubah selama jurnal manual masih draft.');
     }
 }

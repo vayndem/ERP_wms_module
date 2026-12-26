@@ -41,7 +41,7 @@
                 </div>
                 <div class="form-control">
                     <label class="label"><span class="label-text">Jumlah Rencana</span></label>
-                    <input type="number" step="0.000001" min="0.000001" name="jumlah_rencana" value="{{ old('jumlah_rencana') }}" required class="input input-bordered input-sm">
+                    <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" min="0.000001" name="jumlah_rencana" value="{{ old('jumlah_rencana') }}" required class="input input-bordered input-sm">
                 </div>
                 <div class="form-control">
                     <label class="label"><span class="label-text">Gudang Produksi</span></label>

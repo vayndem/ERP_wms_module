@@ -1,6 +1,10 @@
 @extends('layouts.app')
 
 @section('content')
+    @php
+        $tampilTarif = auth()->user()->can('lihatHarga') || auth()->user()->can('create', App\Models\PusatKerja::class);
+        $bolehAturTarif = auth()->user()->can('aturTarif', App\Models\PusatKerja::class);
+    @endphp
     <div class="content-page" x-data="{ baris: [{ urutan: 1 }] }">
         <div class="mb-4">
             <h3 class="text-2xl font-bold">Routing Produksi</h3>
@@ -20,7 +24,7 @@
             </div>
         @endif
 
-        <div class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="mb-4 grid grid-cols-1 gap-4 2xl:grid-cols-3">
             <div class="card border border-base-300 bg-base-100 shadow-sm">
                 <div class="border-b border-base-300 p-4"><h4 class="font-semibold">Pusat Kerja</h4></div>
 
@@ -46,54 +50,79 @@
                         </div>
                         <div class="form-control">
                             <label class="label"><span class="label-text">Kapasitas (menit/hari)</span></label>
-                            <input type="number" step="0.01" max="1440" name="kapasitas_menit_per_hari"
+                            <input type="number" data-money-input data-quantity step="0.01" max="1440" name="kapasitas_menit_per_hari"
                                 value="{{ old('kapasitas_menit_per_hari') }}" class="input input-bordered input-sm">
                         </div>
+                        @if ($bolehAturTarif)
                         <div class="form-control">
                             <label class="label"><span class="label-text">Tarif tenaga kerja / jam</span></label>
                             <input type="number" step="0.01" min="0" name="tarif_tenaga_kerja_per_jam"
-                                value="{{ old('tarif_tenaga_kerja_per_jam', 0) }}" class="input input-bordered input-sm">
+                                value="{{ old('tarif_tenaga_kerja_per_jam', 0) }}" data-money-input class="input input-bordered input-sm">
                         </div>
+                        @else
+                        <div class="form-control">
+                            <label class="label" for="tarif_tenaga_kerja_per_jam-baca"><span class="label-text">Tarif tenaga kerja / jam</span></label>
+                            <input type="text" id="tarif_tenaga_kerja_per_jam-baca" value="Diisi oleh Accounting" readonly class="input input-bordered input-sm bg-base-200">
+                        </div>
+                        @endif
+                        @if ($bolehAturTarif)
                         <div class="form-control">
                             <label class="label"><span class="label-text">Tarif overhead / jam</span></label>
                             <input type="number" step="0.01" min="0" name="tarif_overhead_per_jam"
-                                value="{{ old('tarif_overhead_per_jam', 0) }}" class="input input-bordered input-sm">
+                                value="{{ old('tarif_overhead_per_jam', 0) }}" data-money-input class="input input-bordered input-sm">
                         </div>
+                        @else
+                        <div class="form-control">
+                            <label class="label" for="tarif_overhead_per_jam-baca"><span class="label-text">Tarif overhead / jam</span></label>
+                            <input type="text" id="tarif_overhead_per_jam-baca" value="Diisi oleh Accounting" readonly class="input input-bordered input-sm bg-base-200">
+                        </div>
+                        @endif
                         <button type="submit" class="btn btn-primary btn-sm w-full">Tambah Pusat Kerja</button>
                     </form>
                 @endcan
 
                 <div class="overflow-x-auto border-t border-base-300 p-4">
                     <table class="table table-sm">
-                        <thead><tr><th>Kode</th><th>Nama</th><th class="text-end">Kapasitas</th><th class="text-end">Tarif TK/jam</th><th class="text-end">Tarif OH/jam</th><th>Status</th><th></th></tr></thead>
+                        <thead><tr><th>Kode</th><th>Nama</th><th class="text-end">Kapasitas</th>@if ($tampilTarif)<th class="text-end">Tarif TK/jam</th><th class="text-end">Tarif OH/jam</th>@endif<th>Status</th><th></th></tr></thead>
                         <tbody>
                             @forelse ($pusatKerja as $item)
                                 <tr>
                                     <td class="font-mono text-xs">{{ $item->kode }}</td>
                                     <td>{{ $item->nama }}<div class="text-xs text-base-content/50">{{ $item->gudang?->nama ?? 'lintas gudang' }}</div></td>
                                     <td class="text-end">{{ $item->kapasitas_menit_per_hari ? number_format($item->kapasitas_menit_per_hari, 0, ',', '.') : '-' }}</td>
-                                    <td class="text-end">{{ number_format($item->tarif_tenaga_kerja_per_jam, 0, ',', '.') }}</td>
-                                    <td class="text-end">{{ number_format($item->tarif_overhead_per_jam, 0, ',', '.') }}</td>
-                                    <td><span class="badge badge-sm {{ $item->isAktif() ? 'badge-success' : 'badge-ghost' }}">{{ $item->status }}</span></td>
+                                    @if ($tampilTarif)
+                                    @if ($item->tarif_belum_diisi)
+                                    <td class="text-end" colspan="2"><span class="badge badge-warning badge-sm h-auto">Tarif belum diisi</span></td>
+                                    @else
+                                    <td class="text-end">{{ \App\Support\Rupiah::angka($item->tarif_tenaga_kerja_per_jam) }}</td>
+                                    <td class="text-end">{{ \App\Support\Rupiah::angka($item->tarif_overhead_per_jam) }}</td>
+                                    @endif
+                                    @endif
+                                    <td><span class="badge badge-sm {{ $item->isAktif() ? 'badge-success' : 'badge-ghost' }}"><x-kode :nilai="$item->status" /></span></td>
                                     <td class="text-end">
+                                        <div class="flex justify-end gap-1">
+                                        @can('aturTarif', $item)
+                                            <button type="button" class="btn btn-ghost btn-xs wms-ikon" data-tip="Ubah tarif" aria-label="Ubah tarif {{ $item->nama }}" onclick="document.getElementById('tarif-{{ $item->id }}').showModal()"><i class="ri-money-dollar-circle-line" aria-hidden="true"></i></button>
+                                        @endcan
                                         @can('update', $item)
                                             <form method="POST" action="{{ route('routing-produksi.pusat-kerja.status', $item) }}">
                                                 @csrf
                                                 <input type="hidden" name="status" value="{{ $item->isAktif() ? 'NONAKTIF' : 'AKTIF' }}">
-                                                <button type="submit" class="btn btn-ghost btn-xs">{{ $item->isAktif() ? 'Nonaktifkan' : 'Aktifkan' }}</button>
+                                                <button type="submit" class="btn btn-ghost btn-xs wms-ikon" data-tip="{{ $item->isAktif() ? 'Nonaktifkan' : 'Aktifkan' }}" aria-label="{{ $item->isAktif() ? 'Nonaktifkan' : 'Aktifkan' }}"><i class="ri-{{ $item->isAktif() ? 'toggle' : 'toggle' }}-{{ $item->isAktif() ? 'fill' : 'line' }}" aria-hidden="true"></i></button>
                                             </form>
                                         @endcan
+                                        </div>
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="py-4 text-center text-base-content/50">Belum ada pusat kerja.</td></tr>
+                                <tr><td colspan="{{ $tampilTarif ? 7 : 5 }}" class="py-4 text-center text-base-content/50">Belum ada pusat kerja.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            <div class="card border border-base-300 bg-base-100 shadow-sm lg:col-span-2">
+            <div class="card border border-base-300 bg-base-100 shadow-sm 2xl:col-span-2">
                 <div class="border-b border-base-300 p-4">
                     <h4 class="font-semibold">Routing per BOM</h4>
                 </div>
@@ -151,8 +180,8 @@
                                                         @endforeach
                                                     </select>
                                                 </td>
-                                                <td><input type="number" step="0.01" min="0" :name="`operasi[${index}][waktu_standar_menit]`" class="input input-bordered input-sm w-full"></td>
-                                                <td><button type="button" class="btn btn-ghost btn-xs text-error" x-show="baris.length > 1" @click="baris.splice(index, 1)">Hapus</button></td>
+                                                <td><input type="number" data-money-input data-quantity step="0.01" min="0" :name="`operasi[${index}][waktu_standar_menit]`" class="input input-bordered input-sm w-full"></td>
+                                                <td><button type="button" class="btn btn-ghost btn-xs text-error wms-ikon" x-show="baris.length > 1" @click="baris.splice(index, 1)" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i></button></td>
                                             </tr>
                                         </template>
                                     </tbody>
@@ -234,4 +263,36 @@
             </div>
         </div>
     </div>
+    @foreach ($pusatKerja as $item)
+        @can('aturTarif', $item)
+            <dialog id="tarif-{{ $item->id }}" class="modal" x-data="{ galat: [] }" @close="galat = []">
+                <div class="modal-box">
+                    <h3 class="mb-3 text-lg font-bold">Tarif {{ $item->nama }}</h3>
+                    <form method="POST" action="{{ route('routing-produksi.pusat-kerja.tarif', $item) }}" class="flex flex-col gap-3"
+                        @submit.prevent="galat = []; submitAjaxForm($event, {
+                            onError: (data) => galat = Object.values(data.errors || {}).flat().concat(data.errors ? [] : [data.message || 'Tarif gagal disimpan.']),
+                            onSuccess: () => { $root.close(); window.AppAlert.success('Tarif disimpan.').then(() => location.reload()) },
+                        })">
+                        @csrf
+                        @method('PUT')
+                        <div class="alert alert-error" role="alert" x-show="galat.length" x-cloak>
+                            <ul class="list-inside list-disc"><template x-for="pesan in galat" :key="pesan"><li x-text="pesan"></li></template></ul>
+                        </div>
+                        <label class="form-control">
+                            <span class="label-text mb-1">Tarif tenaga kerja / jam</span>
+                            <input type="number" step="0.01" min="0" name="tarif_tenaga_kerja_per_jam" value="{{ (float) $item->tarif_tenaga_kerja_per_jam }}" required data-money-input class="input input-bordered w-full">
+                        </label>
+                        <label class="form-control">
+                            <span class="label-text mb-1">Tarif overhead / jam</span>
+                            <input type="number" step="0.01" min="0" name="tarif_overhead_per_jam" value="{{ (float) $item->tarif_overhead_per_jam }}" required data-money-input class="input input-bordered w-full">
+                        </label>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Batal</button>
+                            <button type="submit" class="btn btn-primary">Simpan tarif</button>
+                        </div>
+                    </form>
+                </div>
+            </dialog>
+        @endcan
+    @endforeach
 @endsection

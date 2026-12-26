@@ -35,9 +35,9 @@
                                 <td>{{ $r->gudang->nama }}</td>
                                 <td>{{ $r->bahan->nama }}</td>
                                 <td>{{ $r->jenis_mutasi }}</td>
-                                <td>{{ $r->jumlah_masuk }}</td>
-                                <td>{{ $r->jumlah_keluar }}</td>
-                                <td>{{ $r->saldo_setelah }}</td>
+                                <td><x-angka :n="$r->jumlah_masuk" :desimal="6" /></td>
+                                <td><x-angka :n="$r->jumlah_keluar" :desimal="6" /></td>
+                                <td><x-angka :n="$r->saldo_setelah" :desimal="6" /></td>
                                 <td>{{ $r->jenis_referensi }} #{{ $r->referensi_id }}</td>
                             </tr>
                         @endforeach

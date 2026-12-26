@@ -2,15 +2,16 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Bahan;
 use App\Models\MaterialRequest;
 use App\Models\MutasiStok;
+use App\Models\PemakaianBarang;
 use App\Models\PengaturanBahanGudang;
 use App\Models\RequestDetail;
 use App\Models\SaranPengisianUlang;
 use App\Models\LayerPersediaan;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class ReplenishmentService
 {
@@ -20,6 +21,28 @@ class ReplenishmentService
     {
         $settings = PengaturanBahanGudang::where('aktif', true)->when($warehouseId, fn ($query) => $query->where('gudang_id', $warehouseId))->get();
         $belumTuntas = $this->permintaanBelumTuntas($warehouseId);
+        $sejak = now()->subDays(30);
+        $pemakaian = MutasiStok::whereIn('gudang_id', $settings->pluck('gudang_id')->unique())
+            ->whereIn('bahan_id', $settings->pluck('bahan_id')->unique())
+            ->where('tanggal', '>=', $sejak)
+            ->where('jenis_mutasi', 'not like', 'REVERSAL%')
+            ->whereNot(fn ($query) => $query->where('jenis_referensi', 'NPK')
+                ->whereIn('referensi_id', PemakaianBarang::where('status', PemakaianBarang::REVERSED)->select('id')))
+            ->groupBy('gudang_id', 'bahan_id')
+            ->selectRaw('gudang_id, bahan_id, SUM(jumlah_keluar) as total')
+            ->get()
+            ->keyBy(fn ($row) => $row->gudang_id . ':' . $row->bahan_id);
+        $tersedia = LayerPersediaan::whereIn('gudang_id', $settings->pluck('gudang_id')->unique())
+            ->whereIn('bahan_id', $settings->pluck('bahan_id')->unique())
+            ->where('stock_status', 'AVAILABLE')
+            ->where('remaining_quantity', '>', 0)
+            ->where(function ($query) {
+                $query->whereNull('inventory_lot_id')->orWhereHas('lot', fn ($lot) => $lot->where('blocked', false)->where(fn ($expiry) => $expiry->whereNull('expires_at')->orWhereDate('expires_at', '>=', today())));
+            })
+            ->groupBy('gudang_id', 'bahan_id')
+            ->selectRaw('gudang_id, bahan_id, SUM(remaining_quantity) as total')
+            ->get()
+            ->keyBy(fn ($row) => $row->gudang_id . ':' . $row->bahan_id);
 
         foreach ($settings as $setting) {
             $suggestion = SaranPengisianUlang::firstOrNew([
@@ -31,11 +54,9 @@ class ReplenishmentService
                 continue;
             }
             $requestBerjalan = $belumTuntas->get($setting->gudang_id . ':' . $setting->bahan_id);
-            $usage = (float) MutasiStok::where('gudang_id', $setting->gudang_id)->where('bahan_id', $setting->bahan_id)->where('tanggal', '>=', now()->subDays(30))->sum('jumlah_keluar');
+            $usage = (float) ($pemakaian->get($setting->gudang_id . ':' . $setting->bahan_id)?->total ?? 0);
             $daily = $usage / 30;
-            $available = (float) LayerPersediaan::where('gudang_id', $setting->gudang_id)->where('bahan_id', $setting->bahan_id)->where('stock_status', 'AVAILABLE')->where('remaining_quantity', '>', 0)->where(function ($query) {
-                $query->whereNull('inventory_lot_id')->orWhereHas('lot', fn ($lot) => $lot->where('blocked', false)->where(fn ($expiry) => $expiry->whereNull('expires_at')->orWhereDate('expires_at', '>=', today())));
-            })->sum('remaining_quantity');
+            $available = (float) ($tersedia->get($setting->gudang_id . ':' . $setting->bahan_id)?->total ?? 0);
             $reorderPoint = max((float) $setting->titik_pemesanan, (float) $setting->stok_pengaman);
             $target = max((float) $setting->stok_maksimum, $reorderPoint);
             $suggested = $available <= $reorderPoint ? max(0, $target - $available) : 0;
@@ -73,10 +94,10 @@ class ReplenishmentService
         return DB::transaction(function () use ($suggestion, $userId) {
             $suggestion = SaranPengisianUlang::lockForUpdate()->findOrFail($suggestion->id);
             if ($suggestion->status !== SaranPengisianUlang::OPEN) {
-                throw new RuntimeException('Saran pengisian ulang ini sudah diproses.');
+                throw new AturanBisnis('Saran pengisian ulang ini sudah diproses.');
             }
             if ((float) $suggestion->suggested_quantity <= 0) {
-                throw new RuntimeException('Saran tanpa jumlah usulan tidak dapat dijadikan request.');
+                throw new AturanBisnis('Saran tanpa jumlah usulan tidak dapat dijadikan request.');
             }
 
             $berjalan = SaranPengisianUlang::where('gudang_id', $suggestion->gudang_id)
@@ -86,7 +107,7 @@ class ReplenishmentService
                 ->with('materialRequest:id,no_request')
                 ->first();
             if ($berjalan) {
-                throw new RuntimeException("Bahan ini masih punya request berjalan ({$berjalan->materialRequest->no_request}).");
+                throw new AturanBisnis("Bahan ini masih punya request berjalan ({$berjalan->materialRequest->no_request}).");
             }
 
             $bahan = Bahan::findOrFail($suggestion->bahan_id);

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\BaganAkun;
 use App\Models\FakturPenjualan;
 use App\Models\Gudang;
@@ -160,7 +161,7 @@ class PenjualanDanPiutangTest extends TestCase
         $this->assertEqualsWithDelta((float) $jurnal->total_debit, (float) $jurnal->total_kredit, 0.01);
     }
 
-    public function test_a_vat_invoice_cannot_be_posted_without_its_tax_serial_number(): void
+    public function test_a_vat_invoice_without_its_tax_serial_number_posts_and_waits_for_the_number(): void
     {
         $purchasing = User::factory()->create(['type' => User::ROLE_PURCHASING]);
         $gudangUser = User::factory()->create(['type' => User::ROLE_SUPER_ADMIN]);
@@ -172,8 +173,10 @@ class PenjualanDanPiutangTest extends TestCase
         $service = app(FakturPenjualanService::class);
         $faktur = $service->buatDariSuratJalan($suratJalan, ['tanggal' => today()->toDateString()], $akuntan);
 
-        $this->expectException(\RuntimeException::class);
-        $service->posting($faktur, $akuntan);
+        $diposting = $service->posting($faktur, $akuntan);
+
+        $this->assertSame(FakturPenjualan::POSTED, $diposting->status);
+        $this->assertSame('MENUNGGU_NOMOR', $diposting->status_nomor_pajak);
     }
 
     public function test_a_delivery_line_cannot_be_invoiced_twice(): void
@@ -188,7 +191,7 @@ class PenjualanDanPiutangTest extends TestCase
         $service = app(FakturPenjualanService::class);
         $service->buatDariSuratJalan($suratJalan, ['tanggal' => today()->toDateString()], $akuntan);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $service->buatDariSuratJalan($suratJalan->fresh('details'), ['tanggal' => today()->toDateString()], $akuntan);
     }
 
@@ -361,7 +364,7 @@ class PenjualanDanPiutangTest extends TestCase
         $this->assertEqualsWithDelta($stokSebelumRetur + 1, (float) $stok->fresh()->stok_tersedia, 0.000001);
 
         $faktur = $faktur->fresh();
-        $this->assertEqualsWithDelta(55500, (float) $faktur->grand_total, 0.01);
+        $this->assertEqualsWithDelta(61000, (float) $faktur->grand_total, 0.01);
 
         $retur = \App\Models\ReturPenjualan::latest('id')->firstOrFail();
         $jurnal = Jurnal::where('sumber_transaksi', 'RETUR_PENJUALAN')->where('reff_id', $retur->id)->firstOrFail();
@@ -375,7 +378,7 @@ class PenjualanDanPiutangTest extends TestCase
         $pesanan = $this->buatPesanan($admin);
         $suratJalan = $this->suratJalanTerposting($admin, $pesanan);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
 
         app(\App\Services\ReturPenjualanService::class)->buat($suratJalan, [
             'tanggal' => today()->toDateString(),

@@ -2,14 +2,13 @@
 
 @section('content')
     <div class="content-page"
-        x-data="{
-            ...wmsDataTable({
+        x-data="wmsExtend(wmsDataTable({
                 url: '{{ route('period-lock.index') }}',
                 columns: [
                     { data: 'period_start' }, { data: 'period_end' }, { data: 'status' },
                     { data: 'reason' }, { data: 'locked_by_name' }, { data: 'aksi', orderable: false, searchable: false },
                 ],
-            }),
+            }), {
             async unlock(row) {
                 const result = await window.Swal.fire({
                     title: 'Buka kembali periode?',
@@ -35,7 +34,7 @@
                     window.AppAlert.error('Gagal membuka periode.');
                 }
             },
-        }">
+        })">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h3 class="text-2xl font-bold">Kunci Periode Akuntansi</h3>
@@ -60,37 +59,39 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="loading">
-                            <tr>
-                                <td colspan="6" class="py-6 text-center text-base-content/50">
-                                    <span class="loading loading-spinner loading-sm"></span> Memuat data...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!loading && rows.length === 0">
-                            <tr>
-                                <td colspan="6" class="py-6 text-center text-base-content/50">Data tidak ditemukan</td>
-                            </tr>
-                        </template>
+                        @include('partials.tabel-status', ['kolom' => 6])
                         <template x-for="row in rows" :key="row.id">
                             <tr>
-                                <td x-text="row.period_start"></td>
-                                <td x-text="row.period_end"></td>
+                                <td x-text="formatTanggal(row.period_start)"></td>
+                                <td x-text="formatTanggal(row.period_end)"></td>
                                 <td>
-                                    <span class="badge" :class="row.status === 'LOCKED' ? 'badge-error' : 'badge-success'" x-text="row.status"></span>
+                                    <span class="badge" :class="row.status === 'LOCKED' ? 'badge-error' : 'badge-success'" x-text="labelKode(row.status)"></span>
                                 </td>
                                 <td x-text="row.reason"></td>
                                 <td x-text="row.locked_by_name || '-'"></td>
                                 <td>
-                                    <button type="button" x-show="row.can_unlock" class="btn btn-outline btn-primary btn-sm" @click="unlock(row)">
-                                        <i class="fa-solid fa-lock-open"></i> Buka
-                                    </button>
+                                    <button type="button" x-show="row.can_unlock" class="btn btn-outline btn-primary btn-sm wms-ikon" @click="jalankan('buka:' + row.id, () => unlock(row))" :disabled="sibuk !== null" :aria-busy="(sibuk === 'buka:' + row.id).toString()" data-tip="Buka" aria-label="Buka"><i class="ri-lock-unlock-line" aria-hidden="true"></i><span class="loading loading-spinner loading-xs" aria-hidden="true" x-show="sibuk === 'buka:' + row.id"></span></button>
                                     <span x-show="!row.can_unlock">-</span>
                                 </td>
                             </tr>
                         </template>
                     </tbody>
                 </table>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 p-4 text-sm">
+                <span class="text-base-content/60">
+                    Menampilkan <span x-text="rangeStart"></span>–<span x-text="rangeEnd"></span> dari
+                    <span x-text="recordsFiltered"></span> data
+                </span>
+                <div class="join">
+                    <button type="button" class="join-item btn btn-sm" :disabled="currentPage === 0" @click="goToPage(currentPage - 1)">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </button>
+                    <button type="button" class="join-item btn btn-sm btn-disabled" x-text="`${currentPage + 1} / ${pageCount}`"></button>
+                    <button type="button" class="join-item btn btn-sm" :disabled="currentPage >= pageCount - 1" @click="goToPage(currentPage + 1)">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                </div>
             </div>
         </div>
     </div>

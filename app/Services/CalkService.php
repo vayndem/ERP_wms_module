@@ -133,8 +133,8 @@ class CalkService
         $baris = $aset->map(fn (Collection $group, string $kategori) => [
             'label' => $kategori,
             'nilai' => round($group->sum(fn (Aset $item) => (float) $item->book_value), 2),
-            'catatan' => 'Perolehan ' . number_format($group->sum(fn (Aset $item) => (float) $item->acquisition_cost), 0, ',', '.')
-                . ' / Akumulasi ' . number_format($group->sum(fn (Aset $item) => (float) $item->accumulated_depreciation), 0, ',', '.')
+            'catatan' => 'Perolehan ' . \App\Support\Rupiah::angka($group->sum(fn (Aset $item) => (float) $item->acquisition_cost))
+                . ' / Akumulasi ' . \App\Support\Rupiah::angka($group->sum(fn (Aset $item) => (float) $item->accumulated_depreciation))
                 . ' / ' . $group->count() . ' unit',
         ])->values();
 

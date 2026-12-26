@@ -32,6 +32,7 @@
             </div>
         @endif
 
+        @can('operateWarehouse')
         <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <div class="card border border-base-300 bg-base-100 shadow-sm">
                 <div class="border-b border-base-300 p-4">
@@ -87,7 +88,7 @@
                                         class="input input-bordered input-xs sm:col-span-4" placeholder="Deskripsi barang" required>
                                     <input type="text" :name="`items[${index}][nomor_seri]`"
                                         class="input input-bordered input-xs sm:col-span-2" placeholder="No. seri">
-                                    <input type="number" step="0.000001" :name="`items[${index}][jumlah]`" x-model="baris.jumlah"
+                                    <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" :name="`items[${index}][jumlah]`" x-model="baris.jumlah"
                                         class="input input-bordered input-xs sm:col-span-1">
                                     <button type="button" class="btn btn-ghost btn-xs text-error sm:col-span-1"
                                         x-show="items.length > 1" @click="items.splice(index, 1)">
@@ -147,7 +148,7 @@
                         </div>
                         <div class="form-control">
                             <label class="label"><span class="label-text font-semibold">Nilai Taksiran (memo)</span></label>
-                            <input type="number" step="0.01" name="nilai_taksiran" class="input input-bordered input-sm">
+                            <input type="number" step="0.01" name="nilai_taksiran" data-money-input class="input input-bordered input-sm">
                         </div>
                     </div>
                     <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -159,6 +160,8 @@
                 </form>
             </div>
         </div>
+
+        @endcan
 
         <div class="card mt-4 border border-base-300 bg-base-100 shadow-sm">
             <div class="border-b border-base-300 p-4">
@@ -182,7 +185,7 @@
                                 </p>
                             </div>
                             <span class="badge badge-sm {{ ['DRAFT' => 'badge-ghost', 'DI_VENDOR' => 'badge-info', 'SEBAGIAN_KEMBALI' => 'badge-warning', 'SELESAI' => 'badge-success', 'DIBATALKAN' => 'badge-error'][$gp->status] ?? 'badge-ghost' }}">
-                                {{ $gp->status }}
+                                <x-kode :nilai="$gp->status" />
                             </span>
                         </div>
 
@@ -194,12 +197,13 @@
                                         <span class="text-xs text-base-content/50">x{{ rtrim(rtrim(number_format((float) $detail->jumlah, 4, ',', '.'), '0'), ',') }}</span>
                                     </span>
                                     <span class="badge badge-xs {{ $detail->status === 'KEMBALI' ? 'badge-success' : ($detail->status === 'TIDAK_KEMBALI' ? 'badge-error' : 'badge-ghost') }}">
-                                        {{ $detail->status }}
+                                        <x-kode :nilai="$detail->status" />
                                     </span>
                                 </li>
                             @endforeach
                         </ul>
 
+                        @can('operateWarehouse')
                         <div class="mt-3 flex flex-wrap gap-2">
                             @if ($gp->status === 'DRAFT')
                                 <form action="{{ route('pengeluaran-barang.kirim', $gp) }}" method="POST">
@@ -228,6 +232,7 @@
                                 </form>
                             @endif
                         </div>
+                        @endcan
                     </div>
                 @empty
                     <div class="p-10 text-center text-base-content/50">Belum ada barang yang dikeluarkan ke vendor.</div>
@@ -258,9 +263,9 @@
                                     {{ optional($row->estimasi_kembali)->format('d-m-Y') ?: '-' }}
                                     @if ($row->terlambat())<span class="badge badge-warning badge-xs">lewat</span>@endif
                                 </td>
-                                <td><span class="badge badge-sm {{ $row->status === 'DITERIMA' ? 'badge-info' : 'badge-ghost' }}">{{ $row->status }}</span></td>
+                                <td><span class="badge badge-sm {{ $row->status === 'DITERIMA' ? 'badge-info' : 'badge-ghost' }}"><x-kode :nilai="$row->status" /></span></td>
                                 <td>
-                                    @if ($row->status === 'DITERIMA')
+                                    @if ($row->status === 'DITERIMA' && auth()->user()->can('operateWarehouse'))
                                         <form action="{{ route('barang-titipan.selesai', $row) }}" method="POST" class="flex items-center justify-center gap-1">
                                             @csrf
                                             <select name="status" class="select select-bordered select-xs">
@@ -268,7 +273,7 @@
                                                 <option value="DIBELI">Dibeli</option>
                                                 <option value="HILANG">Hilang</option>
                                             </select>
-                                            <button type="submit" class="btn btn-ghost btn-xs"><i class="fa-solid fa-check"></i></button>
+                                            <button type="submit" class="btn btn-ghost btn-xs wms-ikon" data-tip="Tutup titipan" aria-label="Tutup titipan"><i class="ri-check-line" aria-hidden="true"></i></button>
                                         </form>
                                     @else
                                         <span class="text-xs text-base-content/40">{{ optional($row->tanggal_kembali)->format('d-m-Y') }}</span>

@@ -18,7 +18,7 @@ class StorePesananJasaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tanggal' => 'required|date',
+            'tanggal' => 'required|date_format:Y-m-d|after_or_equal:2000-01-01',
             'supplier_id' => 'required|exists:suppliers,id',
             'untuk_perhatian' => 'nullable|string|max:250',
             'term' => 'nullable|string|max:250',
@@ -28,7 +28,7 @@ class StorePesananJasaRequest extends FormRequest
             'items.*.description' => 'required|string|max:2000',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit' => 'required|string|max:30',
-            'items.*.unit_price' => 'required|numeric|min:0.01',
+            'items.*.unit_price' => 'required|numeric|decimal:0,2|min:0.01',
             'items.*.aset_id' => 'nullable|integer|exists:wms_asets,id',
             'items.*.tambahan_umur_bulan' => 'nullable|integer|min:0|max:600',
         ];

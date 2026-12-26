@@ -36,8 +36,8 @@
                     <div><dt class="text-base-content/60">Tanggal diterbitkan</dt><dd>{{ $bukti->tanggal_diterbitkan?->format('d-m-Y') ?: '-' }}</dd></div>
                     <div><dt class="text-base-content/60">Kode objek pajak</dt><dd class="font-mono">{{ $bukti->kode_objek_pajak ?: '-' }}</dd></div>
                     <div><dt class="text-base-content/60">Tarif</dt><dd>{{ rtrim(rtrim(number_format((float) $bukti->tarif, 4, ',', '.'), '0'), ',') }}%</dd></div>
-                    <div><dt class="text-base-content/60">Dasar pengenaan</dt><dd>Rp {{ number_format((float) $bukti->dasar_pengenaan, 2, ',', '.') }}</dd></div>
-                    <div><dt class="text-base-content/60">PPh dipotong</dt><dd class="font-semibold">Rp {{ number_format((float) $bukti->jumlah_pph, 2, ',', '.') }}</dd></div>
+                    <div><dt class="text-base-content/60">Dasar pengenaan</dt><dd>Rp&nbsp;{{ number_format((float) $bukti->dasar_pengenaan, 2, ',', '.') }}</dd></div>
+                    <div><dt class="text-base-content/60">PPh dipotong</dt><dd class="font-semibold">Rp&nbsp;{{ number_format((float) $bukti->jumlah_pph, 2, ',', '.') }}</dd></div>
                     <div><dt class="text-base-content/60">Pembayaran</dt><dd class="font-mono">{{ $bukti->pembayaran?->payment_number }} (@include('bukti_potong._status-label', ['statusCode' => $bukti->pembayaran?->status]))</dd></div>
                     <div><dt class="text-base-content/60">Invoice</dt><dd class="font-mono">{{ $bukti->pembayaran?->invoice?->no_invoice }}</dd></div>
                     @if ($bukti->menggantikan)

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\StoreAsetRequest;
 use App\Http\Requests\StorePenyusutanAsetRequest;
 use App\Http\Requests\StoreAutomaticDepreciationRequest;
@@ -47,8 +49,8 @@ class AsetController extends Controller
             ->when($request->filled('status'), fn($q) => $q->where('status', $request->status))->get()->map(function ($a) use ($financial) {
                 $row = ['number' => $a->nomor_aset, 'name' => $a->name, 'category' => $a->category->name, 'location' => $a->location ?: '-', 'status' => $a->status];
                 if ($financial) {
-                    $row['cost'] = 'Rp ' . number_format($a->acquisition_cost, 0, ',', '.');
-                    $row['book'] = 'Rp ' . number_format($a->book_value, 0, ',', '.');
+                    $row['cost'] = 'Rp ' . \App\Support\Rupiah::angka($a->acquisition_cost);
+                    $row['book'] = 'Rp ' . \App\Support\Rupiah::angka($a->book_value);
                 }
                 return $row;
             });
@@ -141,7 +143,16 @@ class AsetController extends Controller
     }
     public function depreciate(StorePenyusutanAsetRequest $request, Aset $aset)
     {
-        $this->accounting->depreciate($aset, $request->validated(), $request->user()->id);
+        try {
+            $this->accounting->depreciate($aset, $request->validated(), $request->user()->id);
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+            }
+            return back()->withErrors(['penyusutan' => $e->getMessage()]);
+        }
         return back()->with('success', 'Penyusutan berhasil diposting.');
     }
     public function dispose(StorePelepasanAsetRequest $request, Aset $aset)

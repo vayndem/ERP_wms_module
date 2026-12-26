@@ -8,12 +8,12 @@
                 <p class="text-base-content/60">Mutasi setiap komponen ekuitas dari saldo awal ke saldo akhir, disusun dari jurnal yang sudah diposting.</p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('financial-statements.perubahan-ekuitas.pdf', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a href="{{ route('financial-statements.perubahan-ekuitas.excel', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-ekspor">
+                    <a aria-label="Unduh PDF" href="{{ route('financial-statements.perubahan-ekuitas.pdf', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                        <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                    <a aria-label="Unduh Excel" href="{{ route('financial-statements.perubahan-ekuitas.excel', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                        <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                </div>
             </div>
         </div>
 
@@ -33,7 +33,7 @@
             </form>
 
             @php
-                $rupiah = fn ($nilai) => 'Rp ' . number_format($nilai, 0, ',', '.');
+                $rupiah = fn ($nilai) => \App\Support\Rupiah::tampil($nilai);
             @endphp
 
             <div class="overflow-x-auto p-4">

@@ -1,6 +1,12 @@
 @extends('layouts.app')
 
 @section('content')
+    @php
+        $statusPo = request()->query('status_po');
+        $statusPo = in_array($statusPo, ['TERBUKA_SEMUA', 'TERBUKA', 'SEBAGIAN', 'DITERIMA', 'SELESAI', 'DITUTUP'], true) ? $statusPo : '';
+        $menungguTagihan = request()->boolean('menunggu_tagihan');
+        $dariTautan = $statusPo !== '' || $menungguTagihan;
+    @endphp
     <div class="content-page">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -25,13 +31,16 @@
             x-data="wmsDataTable({
                 url: '{{ route('pembelian.index') }}',
                 reportUrl: '{{ route('pembelian.report.pdf') }}',
-                extraParams: { bulan: '{{ date('m') }}', tahun: '{{ date('Y') }}' },
+                extraParams: {
+                    bulan: '{{ $dariTautan ? '0' : date('m') }}', tahun: '{{ $dariTautan ? '' : date('Y') }}',
+                    status_po: '{{ $statusPo }}', menunggu_tagihan: '{{ $menungguTagihan ? '1' : '' }}',
+                },
                 columns: [
                     { data: 'no_po' }, { data: 'tanggal' }, { data: 'nama' },
                     { data: 'grand_total' }, { data: 'status' }, { data: 'aksi', orderable: false, searchable: false },
                 ],
             })">
-            <div class="grid grid-cols-1 gap-3 border-b border-base-300 p-4 md:grid-cols-4">
+            <div class="grid grid-cols-1 gap-3 border-b border-base-300 p-4 md:grid-cols-3">
                 <div class="form-control">
                     <label class="label"><span class="label-text font-semibold text-xs uppercase">Filter Bulan</span></label>
                     <select class="select select-bordered select-sm" x-model="extraParams.bulan">
@@ -45,7 +54,26 @@
                     <label class="label"><span class="label-text font-semibold text-xs uppercase">Filter Tahun</span></label>
                     <input type="number" class="input input-bordered input-sm" x-model="extraParams.tahun">
                 </div>
-                <div class="form-control md:col-span-2">
+                <div class="form-control">
+                    <label class="label"><span class="label-text font-semibold text-xs uppercase">Status PO</span></label>
+                    <select class="select select-bordered select-sm" x-model="extraParams.status_po">
+                        <option value="">Semua status</option>
+                        <option value="TERBUKA_SEMUA">Masih terbuka (belum diterima penuh)</option>
+                        <option value="TERBUKA">Terbuka</option>
+                        <option value="SEBAGIAN">Diterima Sebagian</option>
+                        <option value="DITERIMA">Diterima Penuh</option>
+                        <option value="SELESAI">Selesai</option>
+                        <option value="DITUTUP">Ditutup</option>
+                    </select>
+                </div>
+                <div class="form-control">
+                    <label class="label"><span class="label-text font-semibold text-xs uppercase">Tagihan</span></label>
+                    <select class="select select-bordered select-sm" x-model="extraParams.menunggu_tagihan">
+                        <option value="">Semua tagihan</option>
+                        <option value="1">Menunggu tagihan</option>
+                    </select>
+                </div>
+                <div class="form-control">
                     <label class="label"><span class="label-text font-semibold text-xs uppercase">Cari</span></label>
                     <label class="input input-bordered input-sm flex items-center gap-2">
                         <i class="fa-solid fa-magnifying-glass text-base-content/40"></i>
@@ -53,17 +81,17 @@
                     </label>
                 </div>
                 <div class="flex gap-2">
-                    <a :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                        <i class="fa-solid fa-file-pdf"></i> PDF
-                    </a>
-                    <a :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                        <i class="fa-solid fa-file-excel"></i> Excel
-                    </a>
+                    <div class="wms-ekspor">
+                        <a aria-label="Unduh PDF" :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                            <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                        <a aria-label="Unduh Excel" :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                            <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                    </div>
                 </div>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="table">
+                <table class="table tabel-tumpuk">
                     <thead>
                         <tr>
                             <th class="w-8"></th>
@@ -76,68 +104,48 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="loading">
-                            <tr>
-                                <td colspan="7" class="py-6 text-center text-base-content/50">
-                                    <span class="loading loading-spinner loading-sm"></span> Memuat data...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!loading && rows.length === 0">
-                            <tr>
-                                <td colspan="7" class="py-6 text-center text-base-content/50">Data tidak ditemukan</td>
-                            </tr>
-                        </template>
+                        @include('partials.tabel-status', ['kolom' => 7])
                     </tbody>
                     <template x-for="row in rows" :key="row.no_po">
                         <tbody>
                             <tr>
                                 <td>
-                                    <button type="button" class="btn btn-outline btn-primary btn-xs btn-circle" @click="toggleExpand(row.no_po)">
-                                        <i class="fa-solid" :class="expanded[row.no_po] ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                                    <button type="button" class="btn btn-outline btn-primary btn-xs btn-circle wms-ikon" @click="toggleExpand(row.no_po)" data-tip="Buka atau tutup rincian" aria-label="Buka atau tutup rincian">
+                                        <i aria-hidden="true" class="fa-solid" :class="expanded[row.no_po] ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
                                     </button>
                                 </td>
-                                <td class="font-bold text-primary" x-text="row.no_po"></td>
-                                <td x-text="row.tanggal"></td>
-                                <td x-text="row.nama"></td>
-                                <td class="text-end font-bold" x-text="formatRupiah(row.grand_total || 0)"></td>
-                                <td class="text-center">
-                                    <span class="badge" :class="row.status == 2 ? 'badge-error' : 'badge-success'" x-text="row.status == 2 ? 'Closed' : 'Open'"></span>
+                                <td data-label="No PO" class="whitespace-nowrap font-bold text-primary" x-text="row.no_po"></td>
+                                <td data-label="Tanggal" x-text="formatTanggal(row.tanggal)"></td>
+                                <td data-label="Supplier" x-text="row.nama"></td>
+                                <td data-label="Grand Total" class="text-end font-bold" x-text="formatRupiah(row.grand_total || 0)"></td>
+                                <td data-label="Status" class="text-center">
+                                    <div class="min-w-0"><span class="badge h-auto" :class="{ TERBUKA: 'badge-warning', SEBAGIAN: 'badge-info', DITERIMA: 'badge-primary', SELESAI: 'badge-success', DITUTUP: 'badge-ghost' }[row.status_po] || 'badge-ghost'" x-text="row.status_po_label || '-'"></span><span class="mt-1 block text-xs text-base-content/70" x-show="row.menunggu_tagihan">Menunggu tagihan</span></div>
                                 </td>
                                 <td class="text-center">
-                                    <div class="flex items-center justify-center gap-1">
-                                        <a :href="`{{ url('pembelian') }}/${row.no_po}/cetak`" target="_blank" class="btn btn-outline btn-info btn-sm" title="Cetak PO">
-                                            <i class="fa-solid fa-print"></i>
-                                        </a>
-                                        <template x-if="row.kunci == 0">
-                                            <span class="inline-flex gap-1">
-                                                <button type="button" class="btn btn-outline btn-warning btn-sm" title="Edit PO"
-                                                    @click="Alpine.$data(pembelianDialog).openEdit(row.no_po)">
-                                                    <i class="fa-solid fa-pen-to-square"></i>
-                                                </button>
-                                                <button type="button" class="btn btn-outline btn-error btn-sm" title="Hapus PO"
-                                                    @click="Alpine.$data(pembelianDialog).deletePo(row.no_po)">
-                                                    <i class="fa-solid fa-trash"></i>
-                                                </button>
-                                            </span>
-                                        </template>
-                                        <span class="badge badge-ghost" x-show="row.kunci != 0"><i class="fa-solid fa-lock"></i> Locked</span>
+                                    <div class="flex flex-nowrap items-start justify-end gap-2">
+                                        <a :href="`{{ url('pembelian') }}/${row.no_po}/cetak`" target="_blank" class="btn btn-outline wms-ikon" :aria-label="'Cetak PO ' + row.no_po" data-tip="Cetak"><i class="ri-printer-line" aria-hidden="true"></i></a>
+                                        <x-aksi-baris kunci="row.no_po" :utama="[
+                                            ['label' => 'Ubah', 'tampil' => 'row.can_update && row.kunci == 0', 'klik' => 'Alpine.$data(pembelianDialog).openEdit(row.no_po)'],
+                                        ]" :lainnya="[
+                                            ['label' => 'Hapus', 'tampil' => 'row.can_delete', 'klik' => 'Alpine.$data(pembelianDialog).deletePo(row.no_po)'],
+                                        ]" />
+                                        <span class="btn btn-ghost wms-ikon cursor-default" tabindex="0" x-show="row.kunci != 0" data-tip="Terkunci: PO tidak bisa diubah" aria-label="Terkunci: PO tidak bisa diubah" role="img"><i class="ri-lock-line" aria-hidden="true"></i></span>
                                     </div>
                                 </td>
                             </tr>
                             <tr x-show="expanded[row.no_po]" x-cloak>
-                                <td></td>
-                                <td colspan="6" class="bg-base-200/40">
+                                <td class="max-md:!hidden"></td>
+                                <td colspan="6" class="bg-base-200/40 max-md:!px-2">
                                     <div class="my-2 rounded-lg border border-base-300 bg-base-100 p-4">
                                         <h6 class="mb-2 font-bold"><i class="fa-solid fa-boxes-packing"></i> Detail Item yang Dibeli (No PO: <span x-text="row.no_po"></span>)</h6>
                                         <div class="overflow-x-auto">
-                                            <table class="table table-sm">
+                                            <table class="table table-sm tabel-tumpuk">
                                                 <thead>
                                                     <tr>
                                                         <th>Nama Barang / Bahan</th>
                                                         <th class="text-center">Jumlah Beli</th>
                                                         <th class="text-end">Harga Satuan</th>
-                                                        <th class="text-end">Subtotal</th>
+                                                        <th class="text-end">Subtotal (sebelum PPN)</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -148,13 +156,21 @@
                                                     </template>
                                                     <template x-for="item in row.details" :key="item.id">
                                                         <tr>
-                                                            <td x-text="item.bahan ? item.bahan.nama : ('Bahan #' + item.bahan_id)"></td>
-                                                            <td class="text-center font-bold" x-text="item.jumlah"></td>
-                                                            <td class="text-end" x-text="formatRupiah(item.harga || 0)"></td>
-                                                            <td class="text-end font-bold text-primary" x-text="formatRupiah(item.include || (item.jumlah * item.harga) || 0)"></td>
+                                                            <td data-label="Barang" x-text="item.bahan ? item.bahan.nama : ('Bahan #' + item.bahan_id)"></td>
+                                                            <td data-label="Jumlah Beli" class="text-center font-bold" x-text="Number(item.jumlah).toLocaleString('id-ID', { maximumFractionDigits: 6 })"></td>
+                                                            <td data-label="Harga Satuan" class="text-end" x-text="formatRupiah(item.harga || 0)"></td>
+                                                            <td data-label="Subtotal (sebelum PPN)" class="text-end font-bold text-primary" x-text="formatRupiah(item.exclude ?? (item.jumlah * item.harga))"></td>
                                                         </tr>
                                                     </template>
                                                 </tbody>
+                                                <tfoot>
+                                                    <template x-for="baris in [['Subtotal', row.total_exclude], ['PPN', row.total_ppn], ['Diskon', row.diskon], [row.input_label || 'Ongkir', row.ongkir], ['Grand Total', row.grand_total]]" :key="baris[0]">
+                                                        <tr :class="baris[0] === 'Grand Total' && 'font-bold'">
+                                                            <td colspan="3" class="text-end max-md:!hidden" x-text="baris[0]"></td>
+                                                            <td :data-label="baris[0]" class="whitespace-nowrap text-end" x-text="formatRupiah(baris[1] || 0)"></td>
+                                                        </tr>
+                                                    </template>
+                                                </tfoot>
                                             </table>
                                         </div>
                                     </div>
@@ -257,7 +273,7 @@
                             <input type="search" class="grow" placeholder="Cari supplier..." x-model="supplierSearchTerm" @input.debounce.350ms="fetchSuppliers()">
                         </label>
                         <div class="max-h-72 overflow-y-auto overflow-x-auto">
-                            <table class="table table-sm">
+                            <table class="table table-sm tabel-tumpuk">
                                 <thead>
                                     <tr>
                                         <th>Nama Supplier</th>
@@ -267,15 +283,16 @@
                                     </tr>
                                 </thead>
                                 <tbody>
+                                    <tr x-show="supplierLoading"><td colspan="4" class="py-4 text-center text-base-content/60" role="status"><span class="loading loading-spinner loading-sm" aria-hidden="true"></span> Memuat supplier...</td></tr>
+                                    <tr x-show="!supplierLoading && supplierError"><td colspan="4" class="py-4 text-center" role="alert"><span class="text-error">Gagal memuat supplier.</span> <button type="button" class="btn btn-outline btn-sm ml-2" @click="fetchSuppliers()">Coba lagi</button></td></tr>
+                                    <tr x-show="!supplierLoading && !supplierError && supplierResults.length === 0"><td colspan="4" class="py-4 text-center text-base-content/60">Data tidak ditemukan</td></tr>
                                     <template x-for="item in supplierResults" :key="item.id">
                                         <tr>
-                                            <td x-text="item.nama"></td>
-                                            <td x-text="item.telepon || '-'"></td>
-                                            <td x-text="item.alamat || '-'"></td>
-                                            <td class="text-center">
-                                                <button type="button" class="btn btn-success btn-xs" @click="pickSupplier(item)">
-                                                    <i class="fa-solid fa-check"></i> Pilih
-                                                </button>
+                                            <td data-label="Nama Supplier" x-text="item.nama"></td>
+                                            <td data-label="Telepon / HP" x-text="item.telepon || '-'"></td>
+                                            <td data-label="Alamat" x-text="item.alamat || '-'"></td>
+                                            <td data-label="Aksi" class="text-center">
+                                                <button type="button" class="btn btn-success btn-xs wms-ikon" @click="pickSupplier(item)" data-tip="Pilih" aria-label="Pilih"><i class="ri-add-circle-line" aria-hidden="true"></i></button>
                                             </td>
                                         </tr>
                                     </template>
@@ -313,7 +330,7 @@
                             <input type="search" class="grow" placeholder="Cari permintaan..." x-model="requestSearchTerm" @input.debounce.350ms="fetchRequests()">
                         </label>
                         <div class="max-h-72 overflow-y-auto overflow-x-auto">
-                            <table class="table table-sm">
+                            <table class="table table-sm tabel-tumpuk">
                                 <thead>
                                     <tr>
                                         <th>Kode Request</th>
@@ -326,21 +343,24 @@
                                     </tr>
                                 </thead>
                                 <tbody>
+                                    <tr x-show="requestLoading"><td colspan="7" class="py-4 text-center text-base-content/60" role="status"><span class="loading loading-spinner loading-sm" aria-hidden="true"></span> Memuat permintaan...</td></tr>
+                                    <tr x-show="!requestLoading && requestError"><td colspan="7" class="py-4 text-center" role="alert"><span class="text-error">Gagal memuat permintaan.</span> <button type="button" class="btn btn-outline btn-sm ml-2" @click="fetchRequests()">Coba lagi</button></td></tr>
+                                    <tr x-show="!requestLoading && !requestError && requestResults.length === 0"><td colspan="7" class="py-4 text-center text-base-content/60">Data tidak ditemukan</td></tr>
                                     <template x-for="item in requestResults" :key="item.id_permintaan + '-' + item.id_bahan">
                                         <tr>
-                                            <td class="font-bold text-primary" x-text="item.no_request"></td>
-                                            <td x-text="item.bahan"></td>
-                                            <td x-text="item.jumlah_order"></td>
-                                            <td x-text="item.realisasi"></td>
-                                            <td>
-                                                <span x-text="formatRupiah(item.harga_referensi || 0)"></span>
-                                                <small class="block text-base-content/50">Rata-rata 5 penerimaan barang terakhir</small>
+                                            <td data-label="Kode Request" class="font-bold text-primary" x-text="item.no_request"></td>
+                                            <td data-label="Barang / Bahan" x-text="item.bahan"></td>
+                                            <td data-label="Target ACC" x-text="Number(item.jumlah_order).toLocaleString('id-ID', { maximumFractionDigits: 6 })"></td>
+                                            <td data-label="Realisasi" x-text="item.realisasi"></td>
+                                            <td data-label="Referensi Harga">
+                                                <div class="min-w-0">
+                                                    <span x-text="formatRupiah(item.harga_referensi || 0)"></span>
+                                                    <small class="block text-base-content/50">Rata-rata 5 penerimaan barang terakhir</small>
+                                                </div>
                                             </td>
-                                            <td x-text="item.jumlah_order - item.realisasi"></td>
-                                            <td class="text-center">
-                                                <button type="button" class="btn btn-success btn-xs" @click="addItemFromRequest(item)">
-                                                    <i class="fa-solid fa-check"></i> Pilih
-                                                </button>
+                                            <td data-label="Sisa Kuota" x-text="item.jumlah_order - item.realisasi"></td>
+                                            <td data-label="Aksi" class="text-center">
+                                                <button type="button" class="btn btn-success btn-xs wms-ikon" @click="addItemFromRequest(item)" data-tip="Pilih" aria-label="Pilih"><i class="ri-add-circle-line" aria-hidden="true"></i></button>
                                             </td>
                                         </tr>
                                     </template>
@@ -351,14 +371,14 @@
 
                     <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
                         <div class="lg:col-span-8">
-                            <div class="mb-3 flex items-center justify-between">
+                            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                                 <h6 class="font-bold"><i class="fa-solid fa-list"></i> Detail Item Pembelian</h6>
                                 <button type="button" class="btn btn-info btn-sm" @click="openRequestPicker()">
                                     <i class="fa-solid fa-list-check"></i> Cari dari Permintaan (Request)
                                 </button>
                             </div>
                             <div class="overflow-x-auto">
-                                <table class="table table-sm">
+                                <table class="table table-sm tabel-tumpuk">
                                     <thead>
                                         <tr>
                                             <th>Item / Bahan</th>
@@ -376,21 +396,21 @@
                                         </template>
                                         <template x-for="(item, idx) in items" :key="idx">
                                             <tr>
-                                                <td>
-                                                    <strong x-text="item.nama"></strong>
-                                                    <small x-show="item.max" class="block text-base-content/50" x-text="'Maksimal Beli: ' + item.max + ' unit'"></small>
+                                                <td data-label="Item / Bahan">
+                                                    <div class="min-w-0">
+                                                        <strong x-text="item.nama"></strong>
+                                                        <small x-show="item.max" class="block text-base-content/50" x-text="'Maksimal Beli: ' + item.max + ' unit'"></small>
+                                                    </div>
                                                 </td>
-                                                <td>
-                                                    <input type="number" step="any" min="0.01" :max="item.max || null" x-model.number="item.jumlah" class="input input-bordered input-sm w-full" required>
+                                                <td data-label="Jumlah Beli">
+                                                    <input type="number" data-money-input data-quantity data-decimals="6" step="any" min="0.01" :max="item.max || null" x-model.number="item.jumlah" class="input input-bordered input-sm w-full" required>
                                                 </td>
-                                                <td>
+                                                <td data-label="Harga Satuan (Rp)">
                                                     <input type="number" step="any" min="0" x-model.number="item.harga" data-money-input class="input input-bordered input-sm w-full" required>
                                                 </td>
-                                                <td class="text-end font-bold" x-text="formatRupiah((item.jumlah || 0) * (item.harga || 0))"></td>
-                                                <td class="text-center">
-                                                    <button type="button" class="btn btn-error btn-xs" @click="items.splice(idx, 1)">
-                                                        <i class="fa-solid fa-trash"></i>
-                                                    </button>
+                                                <td data-label="Subtotal (Rp)" class="text-end font-bold" x-text="formatRupiah((item.jumlah || 0) * (item.harga || 0))"></td>
+                                                <td data-label="Aksi" class="text-center">
+                                                    <button type="button" class="btn btn-error btn-xs wms-ikon" @click="items.splice(idx, 1)" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                                 </td>
                                             </tr>
                                         </template>
@@ -403,15 +423,15 @@
                             <div class="card h-full border border-base-300 bg-base-200/40">
                                 <div class="card-body p-4">
                                     <h6 class="mb-3 border-b border-base-300 pb-2 font-bold"><i class="fa-solid fa-calculator"></i> Ringkasan Totals</h6>
-                                    <div class="flex justify-between py-1"><span class="text-base-content/60">Total Exclude (DPP):</span><span class="font-bold" x-text="'Rp ' + totalExclude.toLocaleString('id-ID')"></span></div>
-                                    <div class="flex justify-between py-1"><span class="text-base-content/60">PPN (11%):</span><span class="font-bold text-info" x-text="'Rp ' + totalPpn.toLocaleString('id-ID')"></span></div>
-                                    <div class="flex justify-between py-1"><span class="text-base-content/60">Total Include PPN:</span><span class="font-bold" x-text="'Rp ' + totalInclude.toLocaleString('id-ID')"></span></div>
-                                    <div class="flex justify-between py-1"><span class="text-base-content/60">Diskon:</span><span class="font-bold text-error" x-text="'- Rp ' + Number(form.diskon || 0).toLocaleString('id-ID')"></span></div>
-                                    <div class="flex justify-between py-1"><span class="text-base-content/60">Ongkir / Handling:</span><span class="font-bold text-success" x-text="'+ Rp ' + Number(form.ongkir || 0).toLocaleString('id-ID')"></span></div>
+                                    <div class="flex justify-between py-1"><span class="text-base-content/60">Total Exclude (DPP):</span><span class="font-bold" x-text="formatRupiah(totalExclude)"></span></div>
+                                    <div class="flex justify-between py-1"><span class="text-base-content/60">PPN (11%):</span><span class="font-bold text-info" x-text="formatRupiah(totalPpn)"></span></div>
+                                    <div class="flex justify-between py-1"><span class="text-base-content/60">Total Include PPN:</span><span class="font-bold" x-text="formatRupiah(totalInclude)"></span></div>
+                                    <div class="flex justify-between py-1"><span class="text-base-content/60">Diskon:</span><span class="font-bold text-error" x-text="'- ' + formatRupiah(form.diskon)"></span></div>
+                                    <div class="flex justify-between py-1"><span class="text-base-content/60">Ongkir / Handling:</span><span class="font-bold text-success" x-text="'+ ' + formatRupiah(form.ongkir)"></span></div>
                                     <div class="divider my-2"></div>
                                     <div class="flex items-center justify-between rounded-lg bg-primary p-3 text-primary-content">
                                         <span class="font-bold">Grand Total:</span>
-                                        <span class="text-lg font-bold" x-text="'Rp ' + grandTotal.toLocaleString('id-ID')"></span>
+                                        <span class="text-lg font-bold" x-text="formatRupiah(grandTotal)"></span>
                                     </div>
                                 </div>
                             </div>
@@ -437,6 +457,12 @@
                 editMode: false,
                 editNoPo: null,
                 submitting: false,
+                supplierLoading: false,
+                supplierError: false,
+                supplierUrutan: 0,
+                requestLoading: false,
+                requestError: false,
+                requestUrutan: 0,
                 supplierPickerOpen: false,
                 supplierSearchTerm: '',
                 supplierResults: [],
@@ -452,7 +478,7 @@
 
                 defaultForm(noPo) {
                     return {
-                        no_po: noPo, tanggal: new Date().toISOString().substring(0, 10),
+                        no_po: noPo, tanggal: '{{ now()->toDateString() }}',
                         supplier_id: '', supplier_nama: '', gudang_id: '',
                         no_order: '-', untuk_perhatian: '-', term: '-',
                         is_ppn: '0', diskon: 0, ongkir: 0, notes: '-',
@@ -463,7 +489,7 @@
                     return this.items.reduce((sum, item) => sum + (Number(item.jumlah) || 0) * (Number(item.harga) || 0), 0);
                 },
                 get totalPpn() {
-                    return this.form.is_ppn == '1' ? this.totalExclude * 0.11 : 0;
+                    return this.form.is_ppn == '1' ? Math.round(this.totalExclude * 11 / 100) : 0;
                 },
                 get totalInclude() {
                     return this.totalExclude + this.totalPpn;
@@ -541,10 +567,24 @@
                 },
 
                 async fetchSuppliers() {
-                    const params = new URLSearchParams({ draw: '1', start: '0', length: '20', 'search[value]': this.supplierSearchTerm });
-                    const response = await fetch(`{{ route('supplier.dataTable') }}?${params}`, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } });
-                    const data = await response.json().catch(() => ({ data: [] }));
-                    this.supplierResults = data.data || [];
+                    const urutan = ++this.supplierUrutan;
+                    this.supplierLoading = true;
+                    this.supplierError = false;
+                    try {
+                        const params = new URLSearchParams({ draw: '1', start: '0', length: '20', 'search[value]': this.supplierSearchTerm });
+                        const response = await fetch(`{{ route('supplier.dataTable') }}?${params}`, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } });
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                        const data = await response.json();
+                        if (urutan !== this.supplierUrutan) return;
+                        if (data.error) throw new Error('DataTables');
+                        this.supplierResults = data.data || [];
+                    } catch (error) {
+                        if (urutan !== this.supplierUrutan) return;
+                        this.supplierError = true;
+                        this.supplierResults = [];
+                    } finally {
+                        if (urutan === this.supplierUrutan) this.supplierLoading = false;
+                    }
                 },
 
                 pickSupplier(item) {
@@ -560,10 +600,24 @@
                 },
 
                 async fetchRequests() {
-                    const params = new URLSearchParams({ draw: '1', start: '0', length: '20', 'search[value]': this.requestSearchTerm });
-                    const response = await fetch(`{{ route('requestdetail.index') }}?${params}`, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } });
-                    const data = await response.json().catch(() => ({ data: [] }));
-                    this.requestResults = data.data || [];
+                    const urutan = ++this.requestUrutan;
+                    this.requestLoading = true;
+                    this.requestError = false;
+                    try {
+                        const params = new URLSearchParams({ draw: '1', start: '0', length: '20', 'search[value]': this.requestSearchTerm });
+                        const response = await fetch(`{{ route('requestdetail.index') }}?${params}`, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } });
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                        const data = await response.json();
+                        if (urutan !== this.requestUrutan) return;
+                        if (data.error) throw new Error('DataTables');
+                        this.requestResults = data.data || [];
+                    } catch (error) {
+                        if (urutan !== this.requestUrutan) return;
+                        this.requestError = true;
+                        this.requestResults = [];
+                    } finally {
+                        if (urutan === this.requestUrutan) this.requestLoading = false;
+                    }
                 },
 
                 addItemFromRequest(item) {
@@ -575,6 +629,7 @@
                 },
 
                 async submit() {
+                    if (this.submitting) return;
                     if (!this.form.supplier_id) { window.AppAlert.auto('Harap pilih supplier terlebih dahulu.'); return; }
                     if (this.items.length === 0) { window.AppAlert.auto('Harap pilih minimal 1 item detail dari permintaan.'); return; }
 

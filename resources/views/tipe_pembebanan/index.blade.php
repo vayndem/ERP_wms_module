@@ -23,17 +23,19 @@
                     { data: 'aksi', orderable: false, searchable: false },
                 ],
             })">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 p-4">
-                <label class="input input-bordered flex w-full max-w-xs items-center gap-2">
-                    <i class="fa-solid fa-magnifying-glass text-base-content/40"></i>
-                    <input type="search" class="grow" placeholder="Cari tipe pembebanan..." x-model="search">
-                </label>
-                <a :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+            <div class="wms-bilah">
+                <div class="wms-bilah-alat">
+                    <label class="input input-bordered flex w-full max-w-xs items-center gap-2">
+                        <i class="fa-solid fa-magnifying-glass text-base-content/40"></i>
+                        <input type="search" class="grow" placeholder="Cari tipe pembebanan..." x-model="search">
+                    </label>
+                    <div class="wms-ekspor">
+                        <a aria-label="Unduh PDF" :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                            <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                        <a aria-label="Unduh Excel" :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                            <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                    </div>
+                </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -47,18 +49,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="loading">
-                            <tr>
-                                <td colspan="4" class="py-6 text-center text-base-content/50">
-                                    <span class="loading loading-spinner loading-sm"></span> Memuat data...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!loading && rows.length === 0">
-                            <tr>
-                                <td colspan="4" class="py-6 text-center text-base-content/50">Data tidak ditemukan</td>
-                            </tr>
-                        </template>
+                        @include('partials.tabel-status', ['kolom' => 4])
                         <template x-for="(row, index) in rows" :key="row.id">
                             <tr>
                                 <td class="text-center" x-text="rangeStart + index"></td>
@@ -66,17 +57,13 @@
                                 <td x-text="row.keterangan || '-'"></td>
                                 <td class="text-center">
                                     <div class="flex items-center justify-center gap-1">
-                                        <button type="button" x-show="row.can_update" class="btn btn-outline btn-warning btn-sm"
-                                            @click="openAjaxModal(`{{ url('tipe-pembebanan') }}/${row.id}/edit`)">
-                                            <i class="fa-solid fa-pen-to-square"></i>
-                                        </button>
+                                        <button type="button" x-show="row.can_update" class="btn btn-outline btn-warning btn-sm wms-ikon"
+                                            @click="openAjaxModal(`{{ url('tipe-pembebanan') }}/${row.id}/edit`)" data-tip="Ubah" aria-label="Ubah"><i class="ri-pencil-line" aria-hidden="true"></i></button>
                                         <form :action="`{{ url('tipe-pembebanan') }}/${row.id}`" method="POST" x-show="row.can_delete" class="inline">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="btn btn-outline btn-error btn-sm"
-                                                @click="confirmAjaxDelete($event, 'Hapus tipe pembebanan ini?')">
-                                                <i class="fa-solid fa-trash"></i>
-                                            </button>
+                                            <button type="submit" class="btn btn-outline btn-error btn-sm wms-ikon"
+                                                @click="confirmAjaxDelete($event, 'Hapus tipe pembebanan ini?')" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                         </form>
                                     </div>
                                 </td>

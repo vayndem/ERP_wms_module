@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\Bahan;
 use App\Models\BaganAkun;
@@ -30,7 +31,6 @@ use App\Services\TransferGudangService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 use Tests\TestCase;
 
 class CodeReviewFixesTest extends TestCase
@@ -252,7 +252,7 @@ class CodeReviewFixesTest extends TestCase
             'details' => [['pesanan_penjualan_detail_id' => $so->details->first()->id, 'jumlah' => 4]],
         ], $admin);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $penjualan->buatSuratJalan($so->fresh('details'), [
             'tanggal' => today()->toDateString(),
             'details' => [['pesanan_penjualan_detail_id' => $so->details->first()->id, 'jumlah' => 4]],

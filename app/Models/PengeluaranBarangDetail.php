@@ -14,7 +14,7 @@ class PengeluaranBarangDetail extends Model
     public const KEMBALI = 'KEMBALI';
     public const TIDAK_KEMBALI = 'TIDAK_KEMBALI';
 
-    protected $casts = ['jumlah' => 'decimal:6', 'tanggal_kembali' => 'date'];
+    protected $casts = ['jumlah' => 'decimal:6', 'tanggal_kembali' => 'date:Y-m-d'];
 
     public function pengeluaran(): BelongsTo
     {

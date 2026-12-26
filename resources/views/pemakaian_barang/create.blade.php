@@ -96,7 +96,7 @@
                 <div class="form-control">
                     <label class="label"><span class="label-text font-semibold">Jumlah Barang <span
                                 class="text-error">*</span></span></label>
-                    <input type="number" step="any" name="jumlah" class="input input-bordered" placeholder="0"
+                    <input type="number" data-money-input data-quantity data-decimals="6" step="any" name="jumlah" class="input input-bordered" placeholder="0"
                         required>
                     <span id="npk_unit_help" class="label-text-alt mt-1 text-base-content/50">Pilih barang untuk melihat
                         satuan NPK.</span>

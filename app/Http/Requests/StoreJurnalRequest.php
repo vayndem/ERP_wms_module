@@ -16,7 +16,7 @@ class StoreJurnalRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tanggal'          => 'required|date',
+            'tanggal'          => 'required|date_format:Y-m-d|after_or_equal:2000-01-01|before_or_equal:today',
             'keterangan'       => 'nullable|string',
             'sumber_transaksi' => 'nullable|string|max:100',
             'reff_id'          => 'nullable|integer',
@@ -24,10 +24,15 @@ class StoreJurnalRequest extends FormRequest
             'details.*.coa_id' => ['required', 'integer', Rule::exists('wms_bagan_akun', 'id')->where(
                 fn($query) => $query->where('is_active', 1)->where('is_postable', 1)
             )],
-            'details.*.debit'  => 'nullable|numeric|min:0',
-            'details.*.kredit' => 'nullable|numeric|min:0',
+            'details.*.debit'  => 'nullable|numeric|decimal:0,2|min:0',
+            'details.*.kredit' => 'nullable|numeric|decimal:0,2|min:0',
             'details.*.keterangan' => 'nullable|string|max:500',
         ];
+    }
+
+    public function messages(): array
+    {
+        return ['tanggal.before_or_equal' => 'Tanggal jurnal tidak boleh di masa depan. Isi hari ini atau tanggal sebelumnya.'];
     }
 
     public function after(): array

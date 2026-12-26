@@ -19,6 +19,7 @@ class StockOpname extends Model
     public const PENUH = 'PENUH';
     public const SIKLUS = 'SIKLUS';
     public const REJECTED = 'REJECTED';
+    public const CANCELLED = 'CANCELLED';
 
     protected $fillable = [
         'number',
@@ -54,5 +55,40 @@ class StockOpname extends Model
     public function warehouse()
     {
         return $this->belongsTo(Gudang::class, 'warehouse_id');
+    }
+
+    public function bisaDiajukan(): bool
+    {
+        return in_array($this->status, [self::DRAFT, self::REJECTED], true);
+    }
+
+    public function bisaDiubah(): bool
+    {
+        return $this->bisaDiajukan();
+    }
+
+    public function bisaDihapus(): bool
+    {
+        return $this->status === self::DRAFT;
+    }
+
+    public function bisaDiputuskan(): bool
+    {
+        return $this->status === self::SUBMITTED;
+    }
+
+    public function bisaDiposting(): bool
+    {
+        return $this->status === self::APPROVED;
+    }
+
+    public function bisaDihitungUlang(): bool
+    {
+        return $this->status === self::APPROVED;
+    }
+
+    public function bisaDibatalkan(): bool
+    {
+        return $this->status === self::APPROVED;
     }
 }

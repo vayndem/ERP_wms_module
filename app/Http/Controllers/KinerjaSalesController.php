@@ -30,7 +30,7 @@ class KinerjaSalesController extends Controller
         return Pdf::loadView('reports.table-pdf', [
             'title' => 'Kinerja Sales',
             'columns' => $this->kolom(),
-            'rows' => $this->rows($laporan),
+            'rows' => $this->rows($laporan, true),
             'search' => '',
             'filters' => collect([
                 'Dari' => $laporan['dari']->format('d-m-Y'),
@@ -45,7 +45,7 @@ class KinerjaSalesController extends Controller
         $this->authorize('viewKinerjaSales');
 
         return Excel::download(
-            new GenericTableExport($this->kolom(), $this->rows($this->laporan($request))),
+            new GenericTableExport($this->kolom(), $this->rows($this->laporan($request), false)),
             'kinerja-sales-' . now()->format('Ymd-His') . '.xlsx'
         );
     }
@@ -63,26 +63,28 @@ class KinerjaSalesController extends Controller
         return [
             ['key' => 'sales', 'label' => 'Sales', 'align' => 'left'],
             ['key' => 'jumlah_pesanan', 'label' => 'Pesanan', 'align' => 'right'],
-            ['key' => 'nilai_pesanan', 'label' => 'Nilai Pesanan', 'align' => 'right'],
+            ['key' => 'nilai_pesanan', 'label' => 'Nilai Pesanan', 'align' => 'right', 'desimal' => 2],
             ['key' => 'jumlah_faktur', 'label' => 'Faktur', 'align' => 'right'],
-            ['key' => 'penjualan', 'label' => 'Penjualan (DPP)', 'align' => 'right'],
-            ['key' => 'retur', 'label' => 'Retur', 'align' => 'right'],
-            ['key' => 'penjualan_bersih', 'label' => 'Penjualan Bersih', 'align' => 'right'],
-            ['key' => 'piutang_beredar', 'label' => 'Piutang Beredar', 'align' => 'right'],
+            ['key' => 'penjualan', 'label' => 'Penjualan (DPP)', 'align' => 'right', 'desimal' => 2],
+            ['key' => 'retur', 'label' => 'Retur', 'align' => 'right', 'desimal' => 2],
+            ['key' => 'penjualan_bersih', 'label' => 'Penjualan Bersih', 'align' => 'right', 'desimal' => 2],
+            ['key' => 'piutang_beredar', 'label' => 'Piutang Beredar', 'align' => 'right', 'desimal' => 2],
         ];
     }
 
-    private function rows(array $laporan): Collection
+    private function rows(array $laporan, bool $teks): Collection
     {
+        $uang = fn ($nilai) => $teks ? number_format($nilai, 2, ',', '.') : round((float) $nilai, 2);
+
         return collect($laporan['baris'])->map(fn ($baris) => [
             'sales' => $baris['sales'],
             'jumlah_pesanan' => $baris['jumlah_pesanan'],
-            'nilai_pesanan' => number_format($baris['nilai_pesanan'], 2, ',', '.'),
+            'nilai_pesanan' => $uang($baris['nilai_pesanan']),
             'jumlah_faktur' => $baris['jumlah_faktur'],
-            'penjualan' => number_format($baris['penjualan'], 2, ',', '.'),
-            'retur' => number_format($baris['retur'], 2, ',', '.'),
-            'penjualan_bersih' => number_format($baris['penjualan_bersih'], 2, ',', '.'),
-            'piutang_beredar' => number_format($baris['piutang_beredar'], 2, ',', '.'),
+            'penjualan' => $uang($baris['penjualan']),
+            'retur' => $uang($baris['retur']),
+            'penjualan_bersih' => $uang($baris['penjualan_bersih']),
+            'piutang_beredar' => $uang($baris['piutang_beredar']),
         ]);
     }
 }

@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Models\BaganAkun;
 use App\Models\PermintaanPersetujuan;
 use App\Services\PersetujuanOperasiService;
-use RuntimeException;
 use App\Http\Requests\StoreBaganAkunRequest;
 use App\Http\Requests\UpdateBaganAkunRequest;
 use Illuminate\Http\Request;
@@ -27,13 +28,21 @@ class BaganAkunController extends Controller
 
         if ($request->ajax()) {
             $query = BaganAkun::query();
+            $terpakai = null;
 
             return datatables()->of($query)
+                ->whitelist(['kode_akun', 'nama_akun', 'kategori_akun', 'posisi_normal', 'keterangan'])
                 ->addIndexColumn()
                 ->addColumn('can_update', function ($row) use ($request) {
                     return $request->user()->can('update', $row);
                 })
-                ->addColumn('can_delete', function ($row) use ($request) {
+                ->addColumn('can_delete', function ($row) use ($request, &$terpakai) {
+                    $row->penentuTerpakai = function () use ($row, &$terpakai) {
+                        $terpakai ??= BaganAkun::idTerpakai();
+
+                        return $terpakai->has((int) $row->id);
+                    };
+
                     return $request->user()->can('delete', $row);
                 })
                 ->make(true);
@@ -203,7 +212,9 @@ class BaganAkunController extends Controller
                     $request->user(),
                     $coa
                 );
-            } catch (RuntimeException $e) {
+            } catch (QueryException $e) {
+                throw $e;
+            } catch (AturanBisnis $e) {
                 return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
             }
 
@@ -266,7 +277,9 @@ class BaganAkunController extends Controller
                 $request->input('alasan') ?: 'Perubahan mapping akuntansi.',
                 $request->user()
             );
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
 

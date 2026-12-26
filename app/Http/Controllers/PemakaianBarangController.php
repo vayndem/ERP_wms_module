@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PenjagaDokumen;
 use App\Exports\GenericTableExport;
 use App\Http\Requests\StorePemakaianBarangRequest;
 use App\Http\Requests\UpdatePemakaianBarangRequest;
@@ -55,6 +56,8 @@ class PemakaianBarangController extends Controller
             }
 
             return datatables()->of($query)
+                ->whitelist(array_merge(['kode', 'kode_datapesanan', 'tanggal', 'jumlah', 'status', 'operator', 'barang.nama'], $financial ? ['harga_satuan', 'total_nilai'] : []))
+                ->orderColumn('barang.nama', fn ($builder, $arah) => $builder->orderBy(\App\Models\Bahan::select('nama')->whereColumn((new \App\Models\Bahan)->qualifyColumn('id'), $builder->qualifyColumn('id_barang')), $arah))
                 ->filterColumn('barang.nama', function ($query, $keyword) {
                     $query->whereHas('barang', function ($barang) use ($keyword) {
                         $barang->where('nama', 'like', "%{$keyword}%");
@@ -69,10 +72,10 @@ class PemakaianBarangController extends Controller
                     return number_format((float) $row->jumlah, 2, ',', '.').' '.$unit;
                 })
                 ->addColumn('can_update', function ($row) use ($request) {
-                    return $request->user()->can('update', $row);
+                    return $request->user()->can('update', $row) && $row->status === PemakaianBarang::DRAFT;
                 })
                 ->addColumn('can_delete', function ($row) use ($request) {
-                    return $request->user()->can('delete', $row);
+                    return $request->user()->can('delete', $row) && $row->status === PemakaianBarang::DRAFT;
                 })
                 ->make(true);
         }
@@ -116,7 +119,7 @@ class PemakaianBarangController extends Controller
             $data = [
                 'kode' => $row->kode,
                 'kode_datapesanan' => $row->kode_datapesanan ?: '-',
-                'tanggal' => $row->tanggal,
+                'tanggal' => $row->tanggal ? \Carbon\Carbon::parse($row->tanggal)->format('d-m-Y') : '-',
                 'nama_barang' => $row->barang->nama ?? '-',
                 'jumlah' => number_format($row->jumlah, 2, ',', '.').' '.
                     ($row->satuan_transaksi ?: ($row->barang->satuan ?? '')),
@@ -188,7 +191,7 @@ class PemakaianBarangController extends Controller
             $data = [
                 'kode' => $row->kode,
                 'kode_datapesanan' => $row->kode_datapesanan ?: '-',
-                'tanggal' => $row->tanggal,
+                'tanggal' => $row->tanggal ? \Carbon\Carbon::parse($row->tanggal)->format('d-m-Y') : '-',
                 'nama_barang' => $row->barang->nama ?? '-',
                 'jumlah' => (float) $row->jumlah,
                 'satuan' => $row->satuan_transaksi ?: ($row->barang->satuan ?? ''),
@@ -234,7 +237,8 @@ class PemakaianBarangController extends Controller
     {
         $this->authorize('create', PemakaianBarang::class);
 
-        $bahans = Bahan::with(['kategoriBahan', 'stokGudangs'])->orderBy('nama', 'asc')->get();
+        $bahans = Bahan::with(['kategoriBahan', 'stokGudangs'])->orderBy('nama', 'asc')->get()
+            ->each(fn (Bahan $bahan) => $bahan->setAttribute('stok_onhand', $bahan->stokGudangs->sum('stok_tersedia')));
         $gudangs = $this->availableWarehouses(request()->user(), 'npk');
         $documentNumber = $this->numbers->preview(DocumentNumberService::EXTERNAL, 'NPK');
         $reservations = ReservasiPersediaan::with(['bahan', 'gudang'])->whereIn('gudang_id', request()->user()->accessibleGudangIds('npk'))->whereIn('status', ['ACTIVE', 'PICKED'])->get();
@@ -333,6 +337,7 @@ class PemakaianBarangController extends Controller
         abort_unless($request->user()->canAccessGudang((int) $validated['id_gudang_asal'], 'npk'), 403);
 
         DB::transaction(function () use ($npk, $validated) {
+            $this->kunciDraf($npk);
             $willClose = $validated['status'] === PemakaianBarang::POSTED;
             $bahan = Bahan::lockForUpdate()->findOrFail($validated['id_barang']);
 
@@ -369,6 +374,7 @@ class PemakaianBarangController extends Controller
         $this->authorize('delete', $npk);
 
         DB::transaction(function () use ($npk) {
+            $this->kunciDraf($npk);
             $npk->delete();
         });
 
@@ -376,6 +382,11 @@ class PemakaianBarangController extends Controller
             'success' => true,
             'message' => 'Pengeluaran barang (NPK) berhasil dihapus.',
         ]);
+    }
+
+    private function kunciDraf(PemakaianBarang $npk): void
+    {
+        PenjagaDokumen::kunci($npk, fn(PemakaianBarang $d) => $d->status === PemakaianBarang::DRAFT, 'NPK yang sudah diposting tidak bisa diubah atau dihapus. Koreksi lewat pembalikan resmi.');
     }
 
     private function syncJurnalPengeluaranBarang(PemakaianBarang $npk, ?string $oldKode = null): void

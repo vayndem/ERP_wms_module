@@ -108,22 +108,23 @@ class FakturPajakMetadataTest extends TestCase
         $this->assertSame('Jl. Awal No. 1', $faktur->pembeli_alamat);
     }
 
-    public function test_tax_invoice_date_and_ppnbm_are_stored_over_http_and_ppnbm_does_not_touch_totals(): void
+    public function test_tax_invoice_date_is_stored_over_http_and_ppnbm_is_refused(): void
     {
         $admin = $this->admin();
         $suratJalan = $this->suratJalanTerposting($admin);
 
-        $this->actingAs($admin)->post(route('surat-jalan.faktur', $suratJalan), [
+        $isi = [
             'tanggal' => today()->toDateString(),
             'no_faktur_pajak' => '04002600000301001',
             'tanggal_faktur_pajak' => '2026-11-18',
-            'ppnbm' => '1500.50',
-        ])->assertSessionHasNoErrors();
+        ];
+        $this->actingAs($admin)->post(route('surat-jalan.faktur', $suratJalan), $isi + ['ppnbm' => '1500.50'])->assertSessionHasErrors('ppnbm');
+        $this->actingAs($admin)->post(route('surat-jalan.faktur', $suratJalan), $isi)->assertSessionHasNoErrors();
 
         $faktur = FakturPenjualan::latest('id')->firstOrFail();
 
         $this->assertSame('2026-11-18', $faktur->tanggal_faktur_pajak->toDateString());
-        $this->assertSame('1500.50', $faktur->ppnbm);
+        $this->assertSame('0.00', $faktur->ppnbm);
         $this->assertEqualsWithDelta(50000, (float) $faktur->total_dpp, 0.01);
         $this->assertEqualsWithDelta(5500, (float) $faktur->total_ppn, 0.01);
         $this->assertEqualsWithDelta(55500, (float) $faktur->grand_total, 0.01);
@@ -212,7 +213,9 @@ class FakturPajakMetadataTest extends TestCase
 
             $this->assertTrue($galat(['tanggal_faktur_pajak' => 'bukan-tanggal'])->has('tanggal_faktur_pajak'));
             $this->assertTrue($galat(['ppnbm' => '-1'])->has('ppnbm'));
-            $this->assertTrue($galat(['ppnbm' => '2500000.75'])->missing('ppnbm'));
+            $this->assertTrue($galat(['ppnbm' => '2500000.75'])->has('ppnbm'));
+            $this->assertTrue($galat(['ppnbm' => '0'])->missing('ppnbm'));
+            $this->assertTrue($galat(['ppn_impor' => '5000'])->has('ppn_impor'));
         }
     }
 
@@ -245,7 +248,7 @@ class FakturPajakMetadataTest extends TestCase
         $this->actingAs($admin)->get(route('faktur-pembelian.edit', $faktur->id))->assertOk()
             ->assertSee('name="kode_objek_pajak"', false)
             ->assertSee('name="tanggal_faktur_pajak"', false)
-            ->assertSee('name="ppnbm"', false);
+            ->assertDontSee('name="ppnbm"', false);
     }
 
     public function test_posted_sales_invoices_carry_a_buyer_snapshot(): void

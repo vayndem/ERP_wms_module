@@ -9,7 +9,7 @@
                 'nama' => $stock->bahan->nama,
                 'tipe' => $stock->bahan->tipeBarang->katnama ?? '-',
                 'warehouse_id' => $stock->gudang_id,
-                'stok_tersedia' => number_format($stock->stok_tersedia, 6, ',', '.'),
+                'stok_tersedia' => rtrim(rtrim(number_format($stock->stok_tersedia, 6, ',', '.'), '0'), ','),
                 'satuan' => $stock->bahan->satuan,
                 'physical_quantity' =>
                     optional($selected->get($stock->bahan->id))->physical_quantity ?? $stock->stok_tersedia,
@@ -76,7 +76,7 @@
                                 <small class="block text-base-content/50" x-text="item.tipe"></small>
                             </td>
                             <td x-text="`${item.stok_tersedia} ${item.satuan}`"></td>
-                            <td><input type="number" min="0" step="0.000001"
+                            <td><input type="number" data-money-input data-quantity data-decimals="6" min="0" step="0.000001"
                                     class="input input-bordered input-sm" x-model.number="item.physical_quantity"
                                     :disabled="!item.checked" required></td>
                             <td><input type="text" class="input input-bordered input-sm" x-model="item.reason"

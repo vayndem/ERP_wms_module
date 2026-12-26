@@ -2,9 +2,9 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingPeriodLock;
 use Carbon\Carbon;
-use RuntimeException;
 
 class AccountingPeriodService
 {
@@ -18,7 +18,7 @@ class AccountingPeriodService
             ->first();
 
         if ($lock) {
-            throw new RuntimeException(
+            throw new AturanBisnis(
                 "{$transactionLabel} tanggal {$date} ditolak karena periode "
                     . $lock->period_start->format('d-m-Y') . ' s.d. '
                     . $lock->period_end->format('d-m-Y') . ' sudah dikunci.'

@@ -97,18 +97,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="loading">
-                            <tr>
-                                <td colspan="6" class="py-6 text-center text-base-content/50">
-                                    <span class="loading loading-spinner loading-sm"></span> Memuat data...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!loading && rows.length === 0">
-                            <tr>
-                                <td colspan="6" class="py-6 text-center text-base-content/50">Data tidak ditemukan</td>
-                            </tr>
-                        </template>
+                        @include('partials.tabel-status', ['kolom' => 6])
                         <template x-for="row in rows" :key="row.id">
                             <tr>
                                 <td class="font-semibold" x-text="row.name"></td>
@@ -122,24 +111,18 @@
                                 <td class="text-sm text-base-content/60" x-text="row.login_terakhir"></td>
                                 <td>
                                     <div class="flex items-center justify-center gap-1">
-                                        <button type="button" title="Edit pengguna"
-                                            class="btn btn-ghost btn-sm btn-square text-warning"
-                                            @click="openAjaxModal(`{{ url('pengguna') }}/${row.id}/edit`)">
-                                            <i class="fa-solid fa-pen-to-square"></i>
-                                        </button>
+                                        <button type="button"
+                                            class="btn btn-ghost btn-sm text-warning wms-ikon"
+                                            @click="openAjaxModal(`{{ url('pengguna') }}/${row.id}/edit`)" data-tip="Ubah" aria-label="Ubah"><i class="ri-pencil-line" aria-hidden="true"></i></button>
                                         <form :action="`{{ url('pengguna') }}/${row.id}/nonaktifkan`" method="POST"
                                             x-show="row.is_active && row.can_deactivate"
                                             @submit.prevent="AppAlert.confirm('Nonaktifkan akun ini? Sesi aktifnya akan dicabut.').then(r => r.isConfirmed && $event.target.submit())">
                                             @csrf
-                                            <button type="submit" title="Nonaktifkan akun" class="btn btn-ghost btn-sm btn-square text-error">
-                                                <i class="fa-solid fa-user-slash"></i>
-                                            </button>
+                                            <button type="submit" class="btn btn-ghost btn-sm text-error wms-ikon" data-tip="Nonaktifkan pengguna" aria-label="Nonaktifkan pengguna"><i class="ri-user-unfollow-line" aria-hidden="true"></i></button>
                                         </form>
                                         <form :action="`{{ url('pengguna') }}/${row.id}/aktifkan`" method="POST" x-show="!row.is_active">
                                             @csrf
-                                            <button type="submit" title="Aktifkan kembali" class="btn btn-ghost btn-sm btn-square text-success">
-                                                <i class="fa-solid fa-user-check"></i>
-                                            </button>
+                                            <button type="submit" class="btn btn-ghost btn-sm text-success wms-ikon" data-tip="Aktifkan pengguna" aria-label="Aktifkan pengguna"><i class="ri-user-follow-line" aria-hidden="true"></i></button>
                                         </form>
                                     </div>
                                 </td>

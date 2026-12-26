@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\StorePengirimanSubkontrakRequest;
 use App\Http\Requests\TerimaPengirimanSubkontrakRequest;
 use App\Models\Bahan;
@@ -10,7 +12,6 @@ use App\Models\PengirimanSubkontrak;
 use App\Models\Supplier;
 use App\Services\SubkontrakService;
 use Illuminate\Http\Request;
-use RuntimeException;
 
 class SubkontrakController extends Controller
 {
@@ -44,7 +45,9 @@ class SubkontrakController extends Controller
     {
         try {
             $pengiriman = $this->subkontrak->kirim($request->validated(), $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withInput()->withErrors(['subkontrak' => $e->getMessage()]);
         }
 
@@ -57,7 +60,9 @@ class SubkontrakController extends Controller
 
         try {
             $hasil = $this->subkontrak->terima($subkontrak, $data['kembali'], $data['tanggal'], $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['subkontrak' => $e->getMessage()]);
         }
 

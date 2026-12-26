@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\DokumenTerkunci;
 use App\Models\PesananPembelian;
 use App\Models\PesananPembelianDetail;
 use App\Models\RequestDetail;
@@ -77,6 +78,7 @@ class PesananPembelianDetailController extends Controller
         $pembelian = $pembeliandetail->pembelian;
 
         DB::transaction(function () use ($pembeliandetail, $pembelian, $validated) {
+            $this->tolakBilaMelanggarPenerimaan($pembeliandetail, (float) $validated['jumlah'], (float) $validated['harga']);
             $subExclude = $validated['jumlah'] * $validated['harga'];
             $subPpn = round(($subExclude * $pembelian->ppn) / 100, 2);
 
@@ -111,6 +113,7 @@ class PesananPembelianDetailController extends Controller
         $pembelian = $pembeliandetail->pembelian;
 
         DB::transaction(function () use ($pembeliandetail, $pembelian) {
+            $this->tolakBilaMelanggarPenerimaan($pembeliandetail, null, null);
             $reqDetailId = $pembeliandetail->request_detail_id;
 
             $pembeliandetail->delete();
@@ -133,5 +136,19 @@ class PesananPembelianDetailController extends Controller
             'success' => true,
             'message' => 'Item detail berhasil dihapus.'
         ]);
+    }
+
+    private function tolakBilaMelanggarPenerimaan(PesananPembelianDetail $detail, ?float $jumlah, ?float $harga): void
+    {
+        $baris = PesananPembelianDetail::lockForUpdate()->findOrFail($detail->id);
+        DokumenTerkunci::jika(!$detail->pembelian->bisaDiubah(), 'PO yang sudah ditutup tidak bisa diubah.');
+
+        if ((float) $baris->diterima <= 0) {
+            return;
+        }
+
+        DokumenTerkunci::jika($jumlah === null, 'Baris yang barangnya sudah diterima tidak bisa dihapus.');
+        DokumenTerkunci::jika($jumlah + 0.000001 < min((float) $baris->diterima, (float) $baris->jumlah), 'Jumlah tidak boleh di bawah barang yang sudah diterima.');
+        DokumenTerkunci::jika(abs($harga - (float) $baris->harga) > 0.005, 'Harga barang yang sudah diterima tidak bisa diubah.');
     }
 }

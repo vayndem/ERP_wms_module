@@ -26,7 +26,7 @@ class DataPesanan extends Model
     ];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'jumlah_rencana' => 'decimal:6',
         'jumlah_selesai' => 'decimal:6',
         'jumlah_terkirim' => 'decimal:6',

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PenjagaDokumen;
 use App\Models\MaterialRequest;
 use App\Models\RequestDetail;
 use App\Models\Bahan;
@@ -44,6 +45,9 @@ class MaterialRequestController extends Controller
                 });
 
             return datatables()->of($query)
+                ->whitelist(['no_request', 'status', 'created_at', 'requester_nama'])
+                ->filterColumn('requester_nama', fn ($builder, $keyword) => $builder->whereHas('requester', fn ($user) => $user->where('name', 'like', "%{$keyword}%")))
+                ->orderColumn('requester_nama', fn ($builder, $arah) => $builder->orderBy(\App\Models\User::select('name')->whereColumn((new \App\Models\User)->qualifyColumn('id'), $builder->qualifyColumn('requested_by')), $arah))
                 ->addColumn('formatted_date', function ($row) {
                     return $row->created_at ? $row->created_at->format('d-m-Y H:i') : '-';
                 })
@@ -213,8 +217,10 @@ class MaterialRequestController extends Controller
         $user = Auth::user();
 
         DB::transaction(function () use ($validated, $request, $user) {
+            PenjagaDokumen::kunci($request, fn(MaterialRequest $d) => $d->status === MaterialRequest::PENDING, 'Permintaan ini sudah diproses.');
+
             foreach ($validated['items'] as $detailId => $itemData) {
-                $detail = RequestDetail::findOrFail($detailId);
+                $detail = RequestDetail::where('request_id', $request->id)->findOrFail($detailId);
 
                 if (!$detail->bahan_id) {
                     $this->authorize('create', Bahan::class);

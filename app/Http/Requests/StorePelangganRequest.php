@@ -37,7 +37,7 @@ class StorePelangganRequest extends FormRequest
             'alamat' => ['nullable', 'string', 'max:1000'],
             'up' => ['nullable', 'string', 'max:100'],
             'termin_hari' => ['required', 'integer', 'min:0', 'max:365'],
-            'plafon_kredit' => ['nullable', 'numeric', 'min:0'],
+            'plafon_kredit' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
             'is_active' => ['nullable', 'boolean'],
         ] + $this->aturanIdentitasPajak();
     }

@@ -16,11 +16,23 @@ class StoreReturPembelianRequest extends FormRequest
     {
         return [
             'lpb_id'                       => ['required', 'integer', 'exists:wms_penerimaan_barang,id'],
-            'tanggal'                      => ['required', 'date'],
+            'tanggal'                      => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
             'alasan'                       => ['required', 'string', 'max:1000'],
             'details'                      => ['required', 'array', 'min:1'],
-            'details.*.lpb_detail_id'      => ['required', 'integer', 'distinct', 'exists:wms_penerimaan_barang_detail,id'],
+            'details.*.lpb_detail_id'      => ['required', 'integer', 'exists:wms_penerimaan_barang_detail,id'],
+            'details.*.layer_id'           => ['nullable', 'integer'],
             'details.*.jumlah_retur'       => ['required', 'numeric', 'min:0.000001'],
         ];
+    }
+
+    public function after(): array
+    {
+        return [function ($validator) {
+            $baris = collect($this->input('details', []))->map(fn ($item) => ($item['lpb_detail_id'] ?? '') . ':' . ($item['layer_id'] ?? ''));
+
+            if ($baris->duplicates()->isNotEmpty()) {
+                $validator->errors()->add('details', 'Baris LPB yang sama dipilih lebih dari sekali.');
+            }
+        }];
     }
 }

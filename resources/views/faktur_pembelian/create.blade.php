@@ -19,8 +19,9 @@
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div class="form-control relative">
                             <label class="label"><span class="label-text font-semibold">1. Pilih Supplier <span class="text-error">*</span></span></label>
-                            <button type="button" class="select select-bordered text-left" @click="supplierPickerOpen = !supplierPickerOpen">
-                                <span x-text="selectedSupplier ? selectedSupplier.nama : 'Cari dan pilih supplier'"></span>
+                            <div class="relative">
+                            <button type="button" class="select select-bordered w-full min-w-0 items-center text-left" :title="selectedSupplier?.nama" @click="supplierPickerOpen = !supplierPickerOpen">
+                                <span class="block truncate" x-text="selectedSupplier ? selectedSupplier.nama : 'Pilih supplier'"></span>
                             </button>
                             <div x-show="supplierPickerOpen" x-cloak @click.outside="supplierPickerOpen = false"
                                 class="absolute top-full z-30 mt-1 w-full rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
@@ -37,6 +38,7 @@
                                     </template>
                                 </div>
                             </div>
+                            </div>
                             <template x-if="selectedSupplier">
                                 <div class="mt-2 rounded-lg border border-base-300 bg-base-200/40 p-3">
                                     <div class="font-bold text-primary" x-text="selectedSupplier.nama"></div>
@@ -47,8 +49,9 @@
 
                         <div class="form-control relative">
                             <label class="label"><span class="label-text font-semibold">2. Pilih LPB / BAP Supplier <span class="text-error">*</span></span></label>
-                            <button type="button" class="select select-bordered text-left" :disabled="!supplierId" @click="receiptPickerOpen = !receiptPickerOpen">
-                                <span x-text="receiptButtonLabel"></span>
+                            <div class="relative">
+                            <button type="button" class="select select-bordered w-full min-w-0 items-center text-left" :title="receiptButtonLabel" :disabled="!supplierId" @click="receiptPickerOpen = !receiptPickerOpen">
+                                <span class="block truncate" x-text="receiptButtonLabel"></span>
                             </button>
                             <div x-show="receiptPickerOpen" x-cloak @click.outside="receiptPickerOpen = false"
                                 class="absolute top-full z-30 mt-1 w-full rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
@@ -70,6 +73,7 @@
                                         </label>
                                     </template>
                                 </div>
+                            </div>
                             </div>
                             <span class="label-text-alt mt-1 text-base-content/50" x-text="receiptHelp"></span>
                         </div>
@@ -114,7 +118,10 @@
                                     <tr>
                                         <td class="text-center" x-text="idx + 1"></td>
                                         <td class="font-bold" x-text="item.nama_bahan"></td>
-                                        <td class="text-center font-bold text-success" x-text="item.jumlah_barang_diterima"></td>
+                                        <td class="text-center">
+                                            <span class="font-bold text-success" x-text="Number(item.jumlah_barang_diterima).toLocaleString('id-ID', { maximumFractionDigits: 6 })"></span>
+                                            <small class="block text-base-content/60" x-show="Number(item.jumlah_retur) > 0" x-text="`Diretur ${item.jumlah_retur} · Ditagih ${item.jumlah_ditagih}`"></small>
+                                        </td>
                                         <td class="text-end" x-text="formatRupiah(item.harga)"></td>
                                         <td class="text-end font-bold" x-text="formatRupiah(item.total_harga)"></td>
                                     </tr>
@@ -132,21 +139,28 @@
                     <div class="card border border-base-300 bg-base-100 p-4 shadow-sm">
                         <div class="mb-2 flex items-center justify-between">
                             <span class="font-semibold text-base-content/60">Sub Total:</span>
-                            <span class="text-lg font-bold" x-text="'Rp ' + subTotal.toLocaleString('id-ID')"></span>
+                            <span class="text-lg font-bold" x-text="formatRupiah(subTotal)"></span>
                         </div>
                         <div class="mb-2 flex items-center justify-between">
                             <label class="flex cursor-pointer items-center gap-2">
                                 <input type="checkbox" x-model="form.is_ppn" class="checkbox">
                                 <span class="font-semibold">Gunakan PPN (11%)</span>
                             </label>
-                            <span class="font-semibold text-base-content/60" x-text="'Rp ' + ppnNominal.toLocaleString('id-ID')"></span>
+                            <span class="font-semibold text-base-content/60" x-text="formatRupiah(ppnNominal)"></span>
                         </div>
                         <div x-show="form.is_ppn" x-cloak class="mb-2">
-                            <label class="label"><span class="label-text font-semibold">No. Faktur Pajak (NSFP) <span class="text-error">*</span></span></label>
-                            <input type="text" x-model="form.no_faktur_pajak" :disabled="!form.is_ppn" :required="form.is_ppn" class="input input-bordered input-sm w-full" placeholder="17 digit angka" pattern="(\d{17}|\d{3}\.\d{3}-\d{2}\.\d{8})">
-                            <span class="label-text-alt mt-1 text-base-content/50">Format: 17 digit angka (atau format lama 010.001-23.12345678) — wajib diisi bila PPN dipakai, syarat kredit PPN Masukan.</span>
+                            <label class="label"><span class="label-text font-semibold">No. Faktur Pajak (NSFP, boleh menyusul)</span></label>
+                            <input type="text" x-model="form.no_faktur_pajak" :disabled="!form.is_ppn" class="input input-bordered input-sm w-full" placeholder="17 digit angka" pattern="(\d{17}|\d{3}\.\d{3}-\d{2}\.\d{8})">
+                            <span class="label-text-alt mt-1 text-base-content/50">Format: 17 digit angka (atau format lama 010.001-23.12345678) — boleh diisi menyusul; PPN Masukan baru bisa dikreditkan setelah nomornya ada.</span>
                             <label class="label"><span class="label-text font-semibold">Tanggal Faktur Pajak</span></label>
                             <input type="date" x-model="form.tanggal_faktur_pajak" :disabled="!form.is_ppn" class="input input-bordered input-sm w-full">
+                            <label class="mt-2 flex cursor-pointer items-start gap-2">
+                                <input type="checkbox"  x-model="form.diskon_di_faktur_pajak" class="checkbox checkbox-sm">
+                                <span class="text-sm font-semibold">Diskon tercantum di Faktur Pajak</span>
+                            </label>
+                            <span class="label-text-alt mt-1 block text-base-content/60">Bila dicentang, PPN dihitung dari sub total dikurangi diskon.</span>
+                            <label class="label"><span class="label-text font-semibold">PPN menurut Faktur Pajak (opsional)</span></label>
+                            <input type="number" step="0.01" min="0" aria-label="PPN menurut Faktur Pajak" x-model.number="form.ppn_faktur_pajak" data-money-input class="input input-bordered input-sm w-full text-end">
                         </div>
                         <div class="mb-2 flex items-center gap-3">
                             <label class="w-24 font-semibold">Diskon:</label>
@@ -155,14 +169,6 @@
                         <div class="mb-2 flex items-center gap-3">
                             <label class="w-24 font-semibold">Ongkir:</label>
                             <input type="number" step="any" min="0" x-model.number="form.ongkir" data-money-input class="input input-bordered input-sm flex-1 text-end">
-                        </div>
-                        <div class="mb-2 flex items-center gap-3">
-                            <label class="w-24 font-semibold">PPN Impor:</label>
-                            <input type="number" step="any" min="0" x-model.number="form.ppn_impor" data-money-input class="input input-bordered input-sm flex-1 text-end">
-                        </div>
-                        <div class="mb-2 flex items-center gap-3">
-                            <label class="w-24 font-semibold">PPnBM:</label>
-                            <input type="number" step="any" min="0" x-model.number="form.ppnbm" data-money-input class="input input-bordered input-sm flex-1 text-end">
                         </div>
                         <div class="mb-2">
                             <label class="label"><span class="label-text font-semibold">Mata Uang Asing (opsional)</span></label>
@@ -175,14 +181,14 @@
                                     <option value="JPY">JPY</option>
                                     <option value="CNY">CNY</option>
                                 </select>
-                                <input type="number" step="any" min="0.0001" x-show="form.mata_uang_asing" x-cloak x-model.number="form.kurs" class="input input-bordered input-sm" placeholder="Kurs">
-                                <input type="number" step="any" min="0.01" x-show="form.mata_uang_asing" x-cloak x-model.number="form.nilai_asing" class="input input-bordered input-sm" placeholder="Nilai asing">
+                                <input type="number" data-money-input data-decimals="4" step="any" min="0.0001" x-show="form.mata_uang_asing" x-cloak x-model.number="form.kurs" class="input input-bordered input-sm" placeholder="Kurs">
+                                <input type="number" step="any" min="0.01" x-show="form.mata_uang_asing" x-cloak x-model.number="form.nilai_asing" data-sen data-money-input data-quantity class="input input-bordered input-sm" placeholder="Nilai asing">
                             </div>
                             <span class="label-text-alt mt-1 text-base-content/50">Catatan referensi nilai asli invoice supplier dalam mata uang asing; seluruh perhitungan sistem tetap dalam Rupiah. Selisih kurs saat pembayaran dicatat lewat kolom Selisih Pembayaran di form pembayaran.</span>
                         </div>
                         <div class="mb-2">
                             <label class="label"><span class="label-text font-semibold">Jenis PPh</span></label>
-                            <select x-model="form.jenis_pph" @change="form.kode_objek_pajak = ''" class="select select-bordered select-sm w-full">
+                            <select x-model="form.jenis_pph" @change="form.kode_objek_pajak = ''; pphDipilih = true" class="select select-bordered select-sm w-full">
                                 <option value="">Tidak ada</option>
                                 <option value="PPH23">PPh 23</option>
                                 <option value="PPH22">PPh 22</option>
@@ -202,7 +208,7 @@
                         <div class="divider my-1"></div>
                         <div class="flex items-center justify-between">
                             <h5 class="text-lg font-bold">Grand Total:</h5>
-                            <h5 class="text-lg font-bold text-primary" x-text="'Rp ' + grandTotal.toLocaleString('id-ID')"></h5>
+                            <h5 class="text-lg font-bold text-primary" x-text="formatRupiah(grandTotal)"></h5>
                         </div>
                     </div>
                 </div>
@@ -232,9 +238,10 @@
             previewItems: [],
             subTotal: 0,
             submitting: false,
+            pphDipilih: false,
             form: {
-                no_invoice: '', tanggal: new Date().toISOString().substring(0, 10), tgl_deadline_pembayaran: '',
-                is_ppn: false, no_faktur_pajak: '', tanggal_faktur_pajak: '', diskon: 0, ongkir: 0, ppn_impor: 0, ppnbm: 0, jenis_pph: 'PPH23', kode_objek_pajak: '', note: '',
+                no_invoice: '', tanggal: '{{ now()->toDateString() }}', tgl_deadline_pembayaran: '',
+                is_ppn: false, no_faktur_pajak: '', tanggal_faktur_pajak: '', diskon: 0, ongkir: 0, diskon_di_faktur_pajak: false, ppn_faktur_pajak: '', jenis_pph: '', kode_objek_pajak: '', note: '',
                 mata_uang_asing: '', kurs: '', nilai_asing: '',
             },
 
@@ -243,6 +250,8 @@
                     if (!enabled) {
                         this.form.no_faktur_pajak = '';
                         this.form.tanggal_faktur_pajak = '';
+                        this.form.diskon_di_faktur_pajak = false;
+                        this.form.ppn_faktur_pajak = '';
                     }
                 });
             },
@@ -268,8 +277,8 @@
                 return this.availableReceipts.filter((item) => `${item.code} ${item.type} ${item.date} ${item.po}`.toLowerCase().includes(term));
             },
             get receiptButtonLabel() {
-                if (!this.supplierId) return 'Pilih supplier terlebih dahulu';
-                if (this.selectedLpbIds.length === 0) return 'Pilih LPB / BAP (bisa lebih dari satu)';
+                if (!this.supplierId) return 'Pilih supplier dulu';
+                if (this.selectedLpbIds.length === 0) return 'Pilih LPB / BAP';
                 const codes = this.lpbs.filter((item) => this.selectedLpbIds.includes(item.id)).map((item) => item.code);
                 return `${codes.length} dokumen dipilih: ${codes.join(', ')}`;
             },
@@ -277,10 +286,11 @@
                 return this.supplierId ? `${this.availableReceipts.length} dokumen LPB/BAP belum ditagih tersedia.` : 'Pilih supplier terlebih dahulu.';
             },
             get ppnNominal() {
-                return this.form.is_ppn ? Math.round((this.subTotal * 11) / 100) : 0;
+                const dpp = this.subTotal - (this.form.diskon_di_faktur_pajak ? Number(this.form.diskon) || 0 : 0);
+                return this.form.is_ppn ? Math.round(Math.round(Math.max(0, dpp) * 100) * 11 / 10000) : 0;
             },
             get grandTotal() {
-                return (this.subTotal + this.ppnNominal + (Number(this.form.ongkir) || 0) + (Number(this.form.ppn_impor) || 0)) - (Number(this.form.diskon) || 0);
+                return (this.subTotal + this.ppnNominal + (Number(this.form.ongkir) || 0)) - (Number(this.form.diskon) || 0);
             },
 
             pickSupplier(item) {
@@ -289,6 +299,13 @@
                 this.selectedLpbIds = [];
                 this.previewItems = [];
                 this.subTotal = 0;
+                this.sarankanPph();
+            },
+
+            sarankanPph() {
+                if (this.pphDipilih) return;
+                this.form.jenis_pph = this.previewItems.some((item) => item.id_bahan === null) ? 'PPH23' : '';
+                this.form.kode_objek_pajak = '';
             },
 
             toggleReceipt(id) {
@@ -304,6 +321,7 @@
                 if (this.selectedLpbIds.length === 0) {
                     this.previewItems = [];
                     this.subTotal = 0;
+                    this.sarankanPph();
                     return;
                 }
                 try {
@@ -325,16 +343,18 @@
                     });
                     this.previewItems = items;
                     this.subTotal = subTotal;
+                    this.sarankanPph();
                 } catch (error) {
                     window.AppAlert.error('Gagal memuat detail LPB/BAP.');
                 }
             },
 
             async submit() {
+                if (this.submitting) return;
                 if (!this.supplierId) { window.AppAlert.warning('Supplier wajib dipilih dari dropdown.'); return; }
                 if (this.selectedLpbIds.length === 0) { window.AppAlert.warning('Pilih minimal satu LPB atau BAP dari supplier tersebut.'); return; }
-                if (this.form.is_ppn && !/^(\d{17}|\d{3}\.\d{3}-\d{2}\.\d{8})$/.test((this.form.no_faktur_pajak || '').trim())) {
-                    window.AppAlert.warning('Nomor Faktur Pajak wajib diisi dengan format yang benar saat PPN dipakai.');
+                if (this.form.is_ppn && (this.form.no_faktur_pajak || '').trim() !== '' && !/^(\d{17}|\d{3}\.\d{3}-\d{2}\.\d{8})$/.test(this.form.no_faktur_pajak.trim())) {
+                    window.AppAlert.warning('Format Nomor Faktur Pajak belum benar. Isi 17 digit angka, atau kosongkan bila nomornya belum ada.');
                     return;
                 }
 
@@ -349,7 +369,8 @@
                     if (window.handleSessionExpired(response)) return;
                     const data = await response.json().catch(() => ({}));
                     if (!response.ok) { window.AppAlert.ajaxError(data); return; }
-                    window.AppAlert.auto(data);
+                    if (data.peringatan) window.AppAlert.warning(`${data.message} ${data.peringatan}`, 'Tersimpan, periksa PPN');
+                    else window.AppAlert.auto(data);
                     this.$root.querySelector('form').dispatchEvent(new Event('wms:saved'));
                     window.dispatchEvent(new CustomEvent('wms:table-refresh'));
                     this.$root.closest('dialog').close();

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\Aset;
 use App\Models\JurnalDetail;
@@ -10,7 +11,6 @@ use App\Models\PerhitunganPajakPenghasilan;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class PajakPenghasilanService
 {
@@ -73,7 +73,7 @@ class PajakPenghasilanService
 
         return DB::transaction(function () use ($tahun, $peredaranBruto, $tanggalPosting) {
             if (PerhitunganPajakPenghasilan::where('tahun_pajak', $tahun)->exists()) {
-                throw new RuntimeException("Perhitungan PPh tahun {$tahun} sudah pernah diposting. Batalkan dulu kalau ingin menghitung ulang.");
+                throw new AturanBisnis("Perhitungan PPh tahun {$tahun} sudah pernah diposting. Batalkan dulu kalau ingin menghitung ulang.");
             }
 
             $data = $this->hitung($tahun, $peredaranBruto);

@@ -18,7 +18,7 @@
                 </div>
                 <div class="form-control">
                     <label class="label"><span class="label-text text-xs font-semibold uppercase">Peredaran Bruto Setahun</span></label>
-                    <input type="number" step="any" min="0" name="peredaran_bruto" value="{{ $peredaranBruto ?: '' }}" class="input input-bordered input-sm w-64" placeholder="contoh: 10000000000">
+                    <input type="number" data-money-input data-decimals="4" step="any" min="0" name="peredaran_bruto" value="{{ $peredaranBruto ?: '' }}" class="input input-bordered input-sm w-64" placeholder="contoh: 10000000000">
                 </div>
                 <button type="submit" class="btn btn-primary btn-sm">Hitung</button>
             </form>
@@ -38,12 +38,12 @@
                             ] as [$label, $nilai])
                                 <tr>
                                     <td>{{ $label }}</td>
-                                    <td class="text-end {{ $nilai < 0 ? 'text-error' : '' }}">Rp {{ number_format($nilai, 0, ',', '.') }}</td>
+                                    <td class="text-end {{ $nilai < 0 ? 'text-error' : '' }}"><x-angka :n="$nilai" /></td>
                                 </tr>
                             @endforeach
                             <tr class="bg-base-200/40 font-bold">
                                 <td>Penghasilan Kena Pajak <span class="text-xs font-normal text-base-content/50">(dibulatkan ke bawah ribuan penuh)</span></td>
-                                <td class="text-end">Rp {{ number_format($data['penghasilan_kena_pajak'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$data['penghasilan_kena_pajak']" /></td>
                             </tr>
                         </tbody>
                     </table>
@@ -57,15 +57,15 @@
                         <tbody>
                             <tr>
                                 <td>Bagian PKP dapat fasilitas Pasal 31E <span class="text-xs text-base-content/50">(tarif 11%)</span></td>
-                                <td class="text-end">Rp {{ number_format($data['pkp_fasilitas'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$data['pkp_fasilitas']" /></td>
                             </tr>
                             <tr>
                                 <td>Bagian PKP tarif penuh <span class="text-xs text-base-content/50">(22%)</span></td>
-                                <td class="text-end">Rp {{ number_format($data['pkp_normal'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$data['pkp_normal']" /></td>
                             </tr>
                             <tr class="bg-base-200/40 font-bold">
                                 <td>PPh Badan terutang</td>
-                                <td class="text-end">Rp {{ number_format($data['pph_terutang'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$data['pph_terutang']" /></td>
                             </tr>
                         </tbody>
                     </table>
@@ -77,19 +77,19 @@
                         <tbody>
                             <tr>
                                 <td>Nilai buku komersial dikurangi nilai buku fiskal</td>
-                                <td class="text-end {{ $data['beda_waktu_kumulatif'] < 0 ? 'text-error' : '' }}">Rp {{ number_format($data['beda_waktu_kumulatif'], 0, ',', '.') }}</td>
+                                <td class="text-end {{ $data['beda_waktu_kumulatif'] < 0 ? 'text-error' : '' }}"><x-angka :n="$data['beda_waktu_kumulatif']" /></td>
                             </tr>
                             <tr>
                                 <td>Posisi pajak tangguhan seharusnya <span class="text-xs text-base-content/50">(+ liabilitas / − aset)</span></td>
-                                <td class="text-end">Rp {{ number_format($data['pajak_tangguhan_seharusnya'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$data['pajak_tangguhan_seharusnya']" /></td>
                             </tr>
                             <tr>
                                 <td>Sudah tercatat di buku besar</td>
-                                <td class="text-end">Rp {{ number_format($data['pajak_tangguhan_tercatat'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$data['pajak_tangguhan_tercatat']" /></td>
                             </tr>
                             <tr class="bg-base-200/40 font-bold">
                                 <td>Perlu dijurnal</td>
-                                <td class="text-end">Rp {{ number_format($data['gerakan_pajak_tangguhan'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$data['gerakan_pajak_tangguhan']" /></td>
                             </tr>
                         </tbody>
                     </table>
@@ -109,7 +109,8 @@
                         <span>Isi peredaran bruto setahun dulu — angka itu menentukan porsi fasilitas Pasal 31E.</span>
                     </div>
                 @else
-                    <form method="POST" action="{{ route('financial-statements.pajak-penghasilan.posting') }}" class="flex flex-wrap items-end gap-3">
+                    <form method="POST" action="{{ route('financial-statements.pajak-penghasilan.posting') }}" class="flex flex-wrap items-end gap-3"
+                        data-tahun="{{ $tahun }}" x-data @submit.prevent="AppAlert.confirm('Posting jurnal PPh dan pajak tangguhan tahun pajak ' + $el.dataset.tahun + '?').then(r => r.isConfirmed && $el.submit())">
                         @csrf
                         <input type="hidden" name="tahun_pajak" value="{{ $tahun }}">
                         <input type="hidden" name="peredaran_bruto" value="{{ $peredaranBruto }}">
@@ -134,10 +135,10 @@
                             @foreach ($riwayat as $row)
                                 <tr>
                                     <td class="font-bold">{{ $row->tahun_pajak }}</td>
-                                    <td class="text-end">Rp {{ number_format($row->laba_fiskal, 0, ',', '.') }}</td>
-                                    <td class="text-end">Rp {{ number_format($row->penghasilan_kena_pajak, 0, ',', '.') }}</td>
-                                    <td class="text-end">Rp {{ number_format($row->pph_terutang, 0, ',', '.') }}</td>
-                                    <td class="text-end">Rp {{ number_format($row->gerakan_pajak_tangguhan, 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$row->laba_fiskal" /></td>
+                                    <td class="text-end"><x-angka :n="$row->penghasilan_kena_pajak" /></td>
+                                    <td class="text-end"><x-angka :n="$row->pph_terutang" /></td>
+                                    <td class="text-end"><x-angka :n="$row->gerakan_pajak_tangguhan" /></td>
                                     <td>{{ $row->jurnal?->no_jurnal ?? '-' }}</td>
                                 </tr>
                             @endforeach

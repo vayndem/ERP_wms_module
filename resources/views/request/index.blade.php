@@ -26,7 +26,7 @@
             })"
             @wms:table-refresh.window="fetchData()"
             x-init="if (new URLSearchParams(window.location.search).get('create') === '1') { openAjaxModal('{{ route('request.create') }}'); }">
-            <div class="flex flex-wrap items-end gap-3 border-b border-base-300 bg-base-200/40 p-4">
+            <div class="wms-bilah">
                 <label class="form-control w-full max-w-xs">
                     <span class="label-text font-semibold text-xs uppercase">Filter Status</span>
                     <select class="select select-bordered select-sm mt-1" x-model="extraParams.status">
@@ -37,16 +37,18 @@
                         <option value="REJECTED">Rejected</option>
                     </select>
                 </label>
-                <label class="input input-bordered flex w-full max-w-xs items-center gap-2">
-                    <i class="fa-solid fa-magnifying-glass text-base-content/40"></i>
-                    <input type="search" class="grow" placeholder="Cari request..." x-model="search">
-                </label>
-                <a :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-bilah-alat">
+                    <label class="input input-bordered flex w-full max-w-xs items-center gap-2">
+                        <i class="fa-solid fa-magnifying-glass text-base-content/40"></i>
+                        <input type="search" class="grow" placeholder="Cari request..." x-model="search">
+                    </label>
+                    <div class="wms-ekspor">
+                        <a aria-label="Unduh PDF" :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                            <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                        <a aria-label="Unduh Excel" :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                            <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                    </div>
+                </div>
             </div>
 
             <div class="overflow-x-auto">
@@ -62,25 +64,14 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="loading">
-                            <tr>
-                                <td colspan="6" class="py-6 text-center text-base-content/50">
-                                    <span class="loading loading-spinner loading-sm"></span> Memuat data...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!loading && rows.length === 0">
-                            <tr>
-                                <td colspan="6" class="py-6 text-center text-base-content/50">Data tidak ditemukan</td>
-                            </tr>
-                        </template>
+                        @include('partials.tabel-status', ['kolom' => 6])
                     </tbody>
                     <template x-for="row in rows" :key="row.id">
                         <tbody>
                             <tr>
                                 <td>
-                                    <button type="button" class="btn btn-outline btn-primary btn-xs btn-circle" @click="toggleExpand(row.id)">
-                                        <i class="fa-solid" :class="expanded[row.id] ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                                    <button type="button" class="btn btn-outline btn-primary btn-xs btn-circle wms-ikon" @click="toggleExpand(row.id)" data-tip="Buka atau tutup rincian" aria-label="Buka atau tutup rincian">
+                                        <i aria-hidden="true" class="fa-solid" :class="expanded[row.id] ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
                                     </button>
                                 </td>
                                 <td class="font-bold text-primary" x-text="row.no_request"></td>
@@ -93,19 +84,15 @@
                                             'badge-info': row.status === 'FULFILLED',
                                             'badge-error': row.status === 'REJECTED',
                                         }"
-                                        x-text="{ PENDING: 'Pending', APPROVED: 'Approved', FULFILLED: 'Terpenuhi', REJECTED: 'Rejected' }[row.status] || row.status"></span>
+                                        x-text="labelKode(row.status)"></span>
                                 </td>
                                 <td x-text="row.formatted_date"></td>
                                 <td class="text-center">
                                     <template x-if="row.can_approve">
-                                        <a class="btn btn-success btn-sm" :href="`{{ url('request') }}/${row.id}/approve`">
-                                            <i class="fa-solid fa-check"></i> ACC Request
-                                        </a>
+                                        <a class="btn btn-success btn-sm wms-ikon" :href="`{{ url('request') }}/${row.id}/approve`" data-tip="ACC Request" aria-label="ACC Request"><i class="ri-check-line" aria-hidden="true"></i></a>
                                     </template>
                                     <template x-if="!row.can_approve">
-                                        <button type="button" class="btn btn-ghost btn-sm border border-base-300" @click="toggleExpand(row.id)">
-                                            <i class="fa-solid fa-eye"></i> Detail
-                                        </button>
+                                        <button type="button" class="btn btn-ghost btn-sm border border-base-300 wms-ikon" @click="toggleExpand(row.id)" data-tip="Detail" aria-label="Detail"><i class="ri-eye-line" aria-hidden="true"></i></button>
                                     </template>
                                 </td>
                             </tr>
@@ -138,9 +125,9 @@
                                                     <template x-for="item in row.details" :key="item.id">
                                                         <tr>
                                                             <td class="font-semibold" x-text="item.nama_barang"></td>
-                                                            <td class="text-center font-bold text-primary" x-text="item.jumlah_minta"></td>
-                                                            <td class="text-center font-bold text-success" x-text="item.jumlah_acc ?? '-'"></td>
-                                                            <td class="text-center font-bold" x-text="item.realisasi ?? 0"></td>
+                                                            <td class="text-center font-bold text-primary" x-text="Number(item.jumlah_minta).toLocaleString('id-ID', { maximumFractionDigits: 6 })"></td>
+                                                            <td class="text-center font-bold text-success" x-text="item.jumlah_acc == null ? '-' : Number(item.jumlah_acc).toLocaleString('id-ID', { maximumFractionDigits: 6 })"></td>
+                                                            <td class="text-center font-bold" x-text="Number(item.realisasi ?? 0).toLocaleString('id-ID', { maximumFractionDigits: 6 })"></td>
                                                             <td x-text="item.keterangan ?? '-'"></td>
                                                             <td>
                                                                 <template x-if="!item.pembelian_details || item.pembelian_details.length === 0">
@@ -149,9 +136,9 @@
                                                                 <template x-for="po in (item.pembelian_details || [])" :key="po.id">
                                                                     <div class="mb-1 text-xs">
                                                                         <span class="font-semibold" x-text="po.no_po"></span>:
-                                                                        <span x-text="po.jumlah"></span> dipesan,
+                                                                        <span x-text="Number(po.jumlah).toLocaleString('id-ID', { maximumFractionDigits: 6 })"></span> dipesan,
                                                                         <span :class="Number(po.diterima) >= Number(po.jumlah) ? 'text-success font-semibold' : 'text-warning'"
-                                                                            x-text="Number(po.diterima) >= Number(po.jumlah) ? 'sudah diterima penuh' : `${po.diterima || 0} diterima`"></span>
+                                                                            x-text="Number(po.diterima) >= Number(po.jumlah) ? 'sudah diterima penuh' : `${Number(po.diterima || 0).toLocaleString('id-ID', { maximumFractionDigits: 6 })} diterima`"></span>
                                                                     </div>
                                                                 </template>
                                                             </td>

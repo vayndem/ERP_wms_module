@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\PutuskanPermintaanPersetujuanRequest;
 use App\Models\PermintaanPersetujuan;
 use App\Services\PersetujuanOperasiService;
 use Illuminate\Http\Request;
-use RuntimeException;
 
 class PermintaanPersetujuanController extends Controller
 {
@@ -40,7 +41,9 @@ class PermintaanPersetujuanController extends Controller
 
         try {
             $this->persetujuan->setujui($permintaan, $request->user(), $request->validated('catatan_checker'));
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['persetujuan' => $e->getMessage()]);
         }
 
@@ -53,7 +56,9 @@ class PermintaanPersetujuanController extends Controller
 
         try {
             $this->persetujuan->tolak($permintaan, $request->user(), $request->validated('catatan_checker'));
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['persetujuan' => $e->getMessage()]);
         }
 

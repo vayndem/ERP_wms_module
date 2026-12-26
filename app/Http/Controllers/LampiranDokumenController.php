@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use App\Models\Aset;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\StoreLampiranDokumenRequest;
 use App\Models\LampiranDokumen;
 use App\Services\LampiranService;
-use RuntimeException;
 
 class LampiranDokumenController extends Controller
 {
@@ -16,7 +18,7 @@ class LampiranDokumenController extends Controller
         $validated = $request->validated();
         $induk = $this->lampiran->induk($validated['lampiran_type'], (int) $validated['lampiran_id']);
 
-        $this->authorize('view', $induk);
+        $this->authorize($induk instanceof Aset ? 'viewFinancials' : 'view', $induk);
 
         try {
             $this->lampiran->simpan(
@@ -26,7 +28,9 @@ class LampiranDokumenController extends Controller
                 $validated['keterangan'] ?? null,
                 $request->user(),
             );
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['berkas' => $e->getMessage()]);
         }
 
@@ -39,7 +43,9 @@ class LampiranDokumenController extends Controller
 
         try {
             return $this->lampiran->unduh($lampiran);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['lampiran' => $e->getMessage()]);
         }
     }

@@ -27,6 +27,16 @@ class ReturPembelianPolicy
         return $this->canViewReturns($user);
     }
 
+    public function isiNotaRetur(User $user, ReturPembelian $returPembelian): bool
+    {
+        return $user->isAccounting();
+    }
+
+    public function lihatNilai(User $user): bool
+    {
+        return !$user->isWarehouse();
+    }
+
     public function create(User $user): bool
     {
         return $this->canManageReturns($user);

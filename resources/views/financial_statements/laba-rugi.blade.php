@@ -8,12 +8,12 @@
                 <p class="text-base-content/60">Neraca Saldo, Buku Besar, Laba Rugi, dan Neraca berdasarkan jurnal yang sudah diposting.</p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('financial-statements.laba-rugi.pdf', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a href="{{ route('financial-statements.laba-rugi.excel', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-ekspor">
+                    <a aria-label="Unduh PDF" href="{{ route('financial-statements.laba-rugi.pdf', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                        <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                    <a aria-label="Unduh Excel" href="{{ route('financial-statements.laba-rugi.excel', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                        <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                </div>
             </div>
         </div>
 
@@ -41,7 +41,7 @@
                                 <tr>
                                     <td class="w-24 font-bold">{{ $row['account']->kode_akun }}</td>
                                     <td>{{ $row['account']->nama_akun }}</td>
-                                    <td class="text-end">Rp {{ number_format($row['amount'], 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$row['amount']" /></td>
                                 </tr>
                             @empty
                                 <tr>
@@ -50,7 +50,7 @@
                             @endforelse
                             <tr class="bg-base-200/40 font-bold">
                                 <td colspan="2" class="text-end">Total Pendapatan</td>
-                                <td class="text-end">Rp {{ number_format($data['total_pendapatan'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$data['total_pendapatan']" /></td>
                             </tr>
                         </tbody>
                     </table>
@@ -64,7 +64,7 @@
                                 <tr>
                                     <td class="w-24 font-bold">{{ $row['account']->kode_akun }}</td>
                                     <td>{{ $row['account']->nama_akun }}</td>
-                                    <td class="text-end">Rp {{ number_format($row['amount'], 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$row['amount']" /></td>
                                 </tr>
                             @empty
                                 <tr>
@@ -73,7 +73,7 @@
                             @endforelse
                             <tr class="bg-base-200/40 font-bold">
                                 <td colspan="2" class="text-end">Total Beban</td>
-                                <td class="text-end">Rp {{ number_format($data['total_beban'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$data['total_beban']" /></td>
                             </tr>
                         </tbody>
                     </table>
@@ -81,7 +81,7 @@
 
                 <div class="flex items-center justify-between rounded-lg {{ $data['laba_bersih'] >= 0 ? 'bg-success/10' : 'bg-error/10' }} p-4">
                     <span class="font-bold">Laba (Rugi) Bersih</span>
-                    <span class="text-lg font-bold {{ $data['laba_bersih'] >= 0 ? 'text-success' : 'text-error' }}">Rp {{ number_format($data['laba_bersih'], 0, ',', '.') }}</span>
+                    <span class="text-lg font-bold {{ $data['laba_bersih'] >= 0 ? 'text-success' : 'text-error' }}"><x-angka :n="$data['laba_bersih']" /></span>
                 </div>
             </div>
         </div>

@@ -43,7 +43,7 @@
                                 @endforeach
                             </select>
                             @foreach (['jumlah_diperiksa' => 'Diperiksa', 'jumlah_baik' => 'Baik', 'jumlah_rusak' => 'Rusak'] as $f => $p)
-                                <input type="number" step="any" min="0" name="details[{{ $i }}][{{ $f }}]" class="input input-bordered" value="{{ $d[$f] ?? '' }}" placeholder="{{ $p }}" required>
+                                <input type="number" data-money-input data-quantity data-decimals="6" step="any" min="0" name="details[{{ $i }}][{{ $f }}]" class="input input-bordered" value="{{ $d[$f] ?? '' }}" placeholder="{{ $p }}" required>
                             @endforeach
                             <input name="details[{{ $i }}][alasan]" class="input input-bordered" value="{{ $d['alasan'] ?? '' }}" placeholder="Alasan">
                             <button type="button" class="btn btn-outline btn-error remove-consider">&times;</button>
@@ -63,7 +63,7 @@
                 @endforeach
             </select>
             @foreach (['jumlah_diperiksa' => 'Diperiksa', 'jumlah_baik' => 'Baik', 'jumlah_rusak' => 'Rusak'] as $f => $p)
-                <input type="number" step="any" min="0" data-name="{{ $f }}" class="input input-bordered" placeholder="{{ $p }}" required>
+                <input type="number" data-money-input data-quantity data-decimals="6" step="any" min="0" data-name="{{ $f }}" class="input input-bordered" placeholder="{{ $p }}" required>
             @endforeach
             <input data-name="alasan" class="input input-bordered" placeholder="Alasan">
             <button type="button" class="btn btn-outline btn-error remove-consider">&times;</button>

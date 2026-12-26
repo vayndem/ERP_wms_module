@@ -24,7 +24,7 @@ class PemakaianBarangPolicy
 
     private function canAccessNpkWarehouse(User $user, PemakaianBarang $npk): bool
     {
-        if (!$user->isProduction()) {
+        if (!$user->isWarehouseOperator()) {
             return true;
         }
 

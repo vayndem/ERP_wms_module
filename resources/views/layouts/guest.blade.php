@@ -15,6 +15,7 @@
         })();
     </script>
     <link rel="icon" type="image/svg+xml" href="{{ asset('assets/images/icon/favicon.svg') }}" />
+    <script>window.wmsLabelKode = @json(require resource_path('label-kode.php'));</script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
@@ -24,7 +25,7 @@
     </div>
 
     <section class="flex min-h-screen items-center justify-center px-4 py-8">
-        <div class="w-full max-w-md rounded-[2rem] border border-base-300 bg-base-100 p-7 shadow-2xl sm:p-10">
+        <div class="wms-masuk-kartu w-full max-w-md rounded-[2rem] border border-base-300 bg-base-100 p-7 shadow-2xl sm:p-10">
             <div class="mb-8 text-center">
                 <span class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-[1.25rem] shadow-md @yield('icon-class', 'bg-primary text-primary-content')">
                     @yield('icon')

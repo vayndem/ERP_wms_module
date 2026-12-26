@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
+use App\Exceptions\DokumenTerkunci;
 use App\Models\Bahan;
 use App\Models\LayerPersediaan;
 use App\Models\MaterialRequest;
@@ -15,7 +17,6 @@ use App\Models\StokGudang;
 use App\Models\LokasiGudang;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class WarehouseExecutionService
 {
@@ -24,9 +25,9 @@ class WarehouseExecutionService
     public function reserve(int $warehouseId, int $materialId, float $quantity, ?string $referenceType = null, ?int $referenceId = null, ?int $userId = null): ReservasiPersediaan
     {
         return DB::transaction(function () use ($warehouseId, $materialId, $quantity, $referenceType, $referenceId, $userId) {
-            if ($quantity <= 0) throw new RuntimeException('Jumlah reservasi harus lebih besar dari nol.');
+            if ($quantity <= 0) throw new AturanBisnis('Jumlah reservasi harus lebih besar dari nol.');
             $balance = $this->stock->saldo($warehouseId, $materialId);
-            if ((float) $balance->stok_dapat_dipakai + .000001 < $quantity) throw new RuntimeException('Stok available, tidak expired, dan tidak diblokir tidak mencukupi untuk reservasi.');
+            if ((float) $balance->stok_dapat_dipakai + .000001 < $quantity) throw new AturanBisnis('Stok available, tidak expired, dan tidak diblokir tidak mencukupi untuk reservasi.');
             $balance->increment('stok_direservasi', $quantity);
             return ReservasiPersediaan::create(['number' => $this->numbers->internal('RSV', 'STK'), 'gudang_id' => $warehouseId, 'bahan_id' => $materialId, 'quantity' => $quantity, 'reference_type' => $referenceType, 'reference_id' => $referenceId, 'created_by' => $userId ?? Auth::id()]);
         });
@@ -68,7 +69,7 @@ class WarehouseExecutionService
     {
         DB::transaction(function () use ($reservation) {
             $reservation = ReservasiPersediaan::lockForUpdate()->findOrFail($reservation->id);
-            if (!in_array($reservation->status, ['ACTIVE', 'PICKING', 'PICKED'], true)) throw new RuntimeException('Reservasi sudah tidak aktif.');
+            DokumenTerkunci::jika(!in_array($reservation->status, ['ACTIVE', 'PICKING', 'PICKED'], true), 'Reservasi sudah tidak aktif.');
             $remaining = (float) $reservation->quantity;
             $balance = StokGudang::where('gudang_id', $reservation->gudang_id)->where('bahan_id', $reservation->bahan_id)->lockForUpdate()->firstOrFail();
             $balance->update(['stok_direservasi' => max(0, (float) $balance->stok_direservasi - $remaining)]);
@@ -80,11 +81,11 @@ class WarehouseExecutionService
     {
         return DB::transaction(function () use ($reservation, $userId) {
             $reservation = ReservasiPersediaan::lockForUpdate()->findOrFail($reservation->id);
-            if ($reservation->status !== 'ACTIVE') throw new RuntimeException('Reservasi tidak aktif.');
+            DokumenTerkunci::jika($reservation->status !== 'ACTIVE', 'Reservasi tidak aktif.');
             $quantity = (float) $reservation->quantity - (float) $reservation->picked_quantity;
             $layers = LayerPersediaan::with('lot')->where('gudang_id', $reservation->gudang_id)->where('bahan_id', $reservation->bahan_id)->where('stock_status', 'AVAILABLE')->where('remaining_quantity', '>', 0)
                 ->orderByRaw('CASE WHEN inventory_lot_id IS NULL THEN 1 ELSE 0 END')->orderByRaw('(SELECT expires_at FROM wms_lot_persediaan WHERE wms_lot_persediaan.id = wms_layer_persediaan.inventory_lot_id)')->orderBy('transaction_date')->lockForUpdate()->get();
-            if ((float) $layers->sum('remaining_quantity') + .000001 < $quantity) throw new RuntimeException('Layer tersedia tidak mencukupi untuk picking.');
+            if ((float) $layers->sum('remaining_quantity') + .000001 < $quantity) throw new AturanBisnis('Layer tersedia tidak mencukupi untuk picking.');
             $pick = PesananPengambilan::create(['number' => $this->numbers->internal('PCK', 'STK'), 'gudang_id' => $reservation->gudang_id, 'status' => 'RELEASED', 'created_by' => $userId ?? Auth::id()]);
             $remaining = $quantity;
             foreach ($layers as $layer) {
@@ -102,7 +103,7 @@ class WarehouseExecutionService
     {
         DB::transaction(function () use ($pick) {
             $pick = PesananPengambilan::with('lines')->lockForUpdate()->findOrFail($pick->id);
-            if ($pick->status !== 'RELEASED') throw new RuntimeException('Picking order tidak dapat diselesaikan.');
+            DokumenTerkunci::jika($pick->status !== 'RELEASED', 'Picking order tidak dapat diselesaikan.');
             foreach ($pick->lines as $line) {
                 $line->update(['quantity_picked' => $line->quantity_requested]);
                 $reservation = ReservasiPersediaan::lockForUpdate()->findOrFail($line->inventory_reservation_id);
@@ -117,15 +118,15 @@ class WarehouseExecutionService
     {
         return DB::transaction(function () use ($pick) {
             $pick = PesananPengambilan::with('lines')->lockForUpdate()->findOrFail($pick->id);
-            if ($pick->status !== 'COMPLETED') throw new RuntimeException('Picking order harus selesai dulu sebelum diterbitkan jadi NPK.');
-            if (PemakaianBarang::where('picking_order_id', $pick->id)->exists()) throw new RuntimeException('Picking order ini sudah punya NPK.');
+            if ($pick->status !== 'COMPLETED') throw new AturanBisnis('Picking order harus selesai dulu sebelum diterbitkan jadi NPK.');
+            if (PemakaianBarang::where('picking_order_id', $pick->id)->exists()) throw new AturanBisnis('Picking order ini sudah punya NPK.');
 
             $reservationIds = $pick->lines->pluck('inventory_reservation_id')->filter()->unique();
-            if ($reservationIds->count() !== 1) throw new RuntimeException('Picking order harus terhubung ke tepat satu reservasi.');
+            if ($reservationIds->count() !== 1) throw new AturanBisnis('Picking order harus terhubung ke tepat satu reservasi.');
             $reservation = ReservasiPersediaan::findOrFail($reservationIds->first());
 
             $jumlahStok = (float) $pick->lines->sum('quantity_picked');
-            if ($jumlahStok <= 0) throw new RuntimeException('Belum ada kuantitas yang dipetik pada picking order ini.');
+            if ($jumlahStok <= 0) throw new AturanBisnis('Belum ada kuantitas yang dipetik pada picking order ini.');
 
             $bahan = Bahan::findOrFail($reservation->bahan_id);
 
@@ -149,8 +150,8 @@ class WarehouseExecutionService
     public function consumeReservation(ReservasiPersediaan $reservation, int $warehouseId, int $materialId, float $quantity): void
     {
         $reservation = ReservasiPersediaan::lockForUpdate()->findOrFail($reservation->id);
-        if (!in_array($reservation->status, ['ACTIVE', 'PICKED'], true)) throw new RuntimeException('Reservasi tidak siap digunakan.');
-        if ((int) $reservation->gudang_id !== $warehouseId || (int) $reservation->bahan_id !== $materialId || abs((float) $reservation->quantity - $quantity) > .000001) throw new RuntimeException('Gudang, bahan, atau jumlah NPK tidak sama dengan reservasi.');
+        if (!in_array($reservation->status, ['ACTIVE', 'PICKED'], true)) throw new AturanBisnis('Reservasi tidak siap digunakan.');
+        if ((int) $reservation->gudang_id !== $warehouseId || (int) $reservation->bahan_id !== $materialId || abs((float) $reservation->quantity - $quantity) > .000001) throw new AturanBisnis('Gudang, bahan, atau jumlah NPK tidak sama dengan reservasi.');
         $balance = StokGudang::where('gudang_id', $warehouseId)->where('bahan_id', $materialId)->lockForUpdate()->firstOrFail();
         $balance->update(['stok_direservasi' => max(0, (float) $balance->stok_direservasi - $quantity)]);
         $reservation->update(['status' => 'CONSUMED']);
@@ -160,12 +161,10 @@ class WarehouseExecutionService
     {
         return DB::transaction(function () use ($lpb, $decisions) {
             $lpb = PenerimaanBarang::with('details')->lockForUpdate()->findOrFail($lpb->id);
-            if (!in_array($lpb->receiving_status, ['RECEIVED', 'QC_COMPLETED_WITH_HOLD'], true)) {
-                throw new RuntimeException('QC hanya dapat dijalankan sebelum putaway, atau sebagai pemeriksaan lanjutan atas penerimaan yang masih punya QC hold.');
-            }
+            DokumenTerkunci::jika(!in_array($lpb->receiving_status, ['RECEIVED', 'QC_COMPLETED_WITH_HOLD'], true), 'QC hanya dapat dijalankan sebelum putaway, atau sebagai pemeriksaan lanjutan atas penerimaan yang masih punya QC hold.');
             $lanjutan = $lpb->receiving_status === 'QC_COMPLETED_WITH_HOLD';
             if ($lanjutan && $decisions === []) {
-                throw new RuntimeException('Pemeriksaan lanjutan harus menyebutkan baris mana yang diperiksa ulang.');
+                throw new AturanBisnis('Pemeriksaan lanjutan harus menyebutkan baris mana yang diperiksa ulang.');
             }
             $inspection = PemeriksaanKualitas::create(['number' => $this->numbers->internal('QCI', 'WH'), 'lpb_id' => $lpb->id, 'status' => 'COMPLETED', 'inspected_by' => Auth::id(), 'inspected_at' => now()]);
             $hasRejected = false;
@@ -175,18 +174,16 @@ class WarehouseExecutionService
                 $accepted = (float) data_get($decisions, $detail->id . '.accepted', $detail->jumlah_barang_diterima);
                 $rejected = (float) $detail->jumlah_barang_diterima - $accepted;
                 $hasRejected = $hasRejected || $rejected > 0;
-                if ($accepted < 0 || $rejected < 0) throw new RuntimeException('Keputusan QC melebihi jumlah diterima.');
+                if ($accepted < 0 || $rejected < 0) throw new AturanBisnis('Keputusan QC melebihi jumlah diterima.');
                 $inspection->lines()->create(['lpb_detail_id' => $detail->id, 'quantity_received' => $detail->jumlah_barang_diterima, 'quantity_accepted' => $accepted, 'quantity_rejected' => $rejected, 'decision' => $rejected > 0 ? ($accepted > 0 ? 'PARTIAL' : 'REJECTED') : 'ACCEPTED', 'reason' => data_get($decisions, $detail->id . '.reason')]);
                 $layer = LayerPersediaan::where('source_type', 'LPB_DETAIL')->where('source_id', $detail->id)->lockForUpdate()->firstOrFail();
-                if ($lanjutan && ($layer->stock_status !== 'AVAILABLE' || (int) $layer->gudang_id !== (int) $lpb->gudang_id)) {
-                    throw new RuntimeException('Baris ini sedang berstatus QC hold; selesaikan lewat Pemeriksaan Consider, bukan QC ulang.');
-                }
-                if (abs((float) $layer->initial_quantity - (float) $layer->remaining_quantity) > .000001) throw new RuntimeException('Barang yang sudah digunakan tidak dapat masuk pemeriksaan QC penerimaan.');
+                DokumenTerkunci::jika($lanjutan && ($layer->stock_status !== 'AVAILABLE' || (int) $layer->gudang_id !== (int) $lpb->gudang_id), 'Baris ini sedang berstatus QC hold; selesaikan lewat Pemeriksaan Consider, bukan QC ulang.');
+                if (abs((float) $layer->initial_quantity - (float) $layer->remaining_quantity) > .000001) throw new AturanBisnis('Barang yang sudah digunakan tidak dapat masuk pemeriksaan QC penerimaan.');
                 $diperiksa++;
                 $consider = null;
                 if ($rejected > 0) {
                     $consider = Gudang::where('jenis', Gudang::CONSIDER)->where('aktif', true)->first();
-                    if (!$consider) throw new RuntimeException('Gudang Consider aktif wajib tersedia untuk barang QC reject.');
+                    if (!$consider) throw new AturanBisnis('Gudang Consider aktif wajib tersedia untuk barang QC reject.');
                     $this->stock->keluar((int) $lpb->gudang_id, (int) $detail->id_bahan, $rejected, (float) $layer->unit_cost, 'QC_REJECT_KELUAR', 'QUALITY_INSPECTION', $inspection->id, 'QC penerimaan', false);
                     $this->stock->masuk((int) $consider->id, (int) $detail->id_bahan, $rejected, (float) $layer->unit_cost, 'QC_HOLD_MASUK', 'QUALITY_INSPECTION', $inspection->id, 'Menunggu pemeriksaan Consider', false);
                 }
@@ -197,7 +194,7 @@ class WarehouseExecutionService
                     $layer->update(['gudang_id' => $rejected > 0 ? $consider->id : $layer->gudang_id, 'warehouse_location_id' => $rejected > 0 ? null : $layer->warehouse_location_id, 'stock_status' => $rejected > 0 ? 'QC_HOLD' : 'AVAILABLE']);
                 }
             }
-            if ($diperiksa === 0) throw new RuntimeException('Tidak ada baris yang dapat diperiksa ulang pada penerimaan ini.');
+            if ($diperiksa === 0) throw new AturanBisnis('Tidak ada baris yang dapat diperiksa ulang pada penerimaan ini.');
             $masihHold = LayerPersediaan::whereIn('source_id', $lpb->details->pluck('id'))
                 ->where(fn ($query) => $query->where('source_type', 'LPB_DETAIL')->orWhere('source_type', 'like', 'QC_REJECT_%'))
                 ->where('stock_status', 'QC_HOLD')->where('remaining_quantity', '>', 0)->exists();
@@ -211,13 +208,13 @@ class WarehouseExecutionService
         DB::transaction(function () use ($lpb, $locationByDetail) {
             $lpb = PenerimaanBarang::with('details.bahan')->lockForUpdate()->findOrFail($lpb->id);
             $detailIds = $lpb->details->pluck('id');
-            if (LayerPersediaan::where('source_type', 'LPB_DETAIL')->whereIn('source_id', $detailIds)->where('stock_status', 'QC_HOLD')->where('remaining_quantity', '>', 0)->exists()) throw new RuntimeException('Selesaikan keputusan barang QC hold sebelum putaway.');
+            if (LayerPersediaan::where('source_type', 'LPB_DETAIL')->whereIn('source_id', $detailIds)->where('stock_status', 'QC_HOLD')->where('remaining_quantity', '>', 0)->exists()) throw new AturanBisnis('Selesaikan keputusan barang QC hold sebelum putaway.');
 
             $locations = LokasiGudang::whereIn('id', array_unique(array_values($locationByDetail)))->get()->keyBy('id');
 
             foreach ($lpb->details as $detail) {
                 $location = $locations->get($locationByDetail[$detail->id] ?? null);
-                if (!$location) throw new RuntimeException("Baris {$detail->bahan?->nama} belum dipilihkan lokasi putaway.");
+                if (!$location) throw new AturanBisnis("Baris {$detail->bahan?->nama} belum dipilihkan lokasi putaway.");
                 $location->assertMilikGudang((int) $lpb->gudang_id);
 
                 $masuk = (float) LayerPersediaan::where('source_type', 'LPB_DETAIL')->where('source_id', $detail->id)->sum('remaining_quantity');

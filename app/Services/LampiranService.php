@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Aset;
 use App\Models\BuktiPotong;
 use App\Models\FakturPembelian;
@@ -15,7 +16,6 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use RuntimeException;
 
 class LampiranService
 {
@@ -43,7 +43,7 @@ class LampiranService
         $kelas = self::INDUK[$tipe] ?? null;
 
         if (!$kelas) {
-            throw new RuntimeException('Jenis dokumen induk tidak dikenal.');
+            throw new AturanBisnis('Jenis dokumen induk tidak dikenal.');
         }
 
         return $kelas::findOrFail($id);
@@ -54,7 +54,7 @@ class LampiranService
         $kunci = array_search($induk::class, self::INDUK, true);
 
         if ($kunci === false) {
-            throw new RuntimeException('Dokumen ini belum mendukung lampiran.');
+            throw new AturanBisnis('Dokumen ini belum mendukung lampiran.');
         }
 
         return $kunci;
@@ -67,7 +67,7 @@ class LampiranService
         $path = $berkas->store($kunci . '/' . $induk->getKey(), $disk);
 
         if (!$path) {
-            throw new RuntimeException('Berkas gagal disimpan. Periksa konfigurasi penyimpanan.');
+            throw new AturanBisnis('Berkas gagal disimpan. Periksa konfigurasi penyimpanan.');
         }
 
         return LampiranDokumen::create([
@@ -94,7 +94,7 @@ class LampiranService
     public function unduh(LampiranDokumen $lampiran)
     {
         if (!Storage::disk($lampiran->disk)->exists($lampiran->path)) {
-            throw new RuntimeException('Berkas tidak ditemukan di penyimpanan.');
+            throw new AturanBisnis('Berkas tidak ditemukan di penyimpanan.');
         }
 
         return Storage::disk($lampiran->disk)->download($lampiran->path, $lampiran->nama_asli);

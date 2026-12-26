@@ -31,10 +31,10 @@
                                 <td>{{ $r->tanggal->format('d-m-Y') }}</td>
                                 <td>{{ $r->gudangAsal->nama }}</td>
                                 <td>{{ $r->gudangTujuan->nama }}</td>
-                                <td>{{ $r->status }}</td>
+                                <td><x-kode :nilai="$r->status" /></td>
                                 <td>
                                     @can('view', $r)
-                                        <a href="{{ route('transfer-gudangs.show', $r) }}" class="btn btn-outline btn-primary btn-sm">Detail</a>
+                                        <a href="{{ route('transfer-gudangs.show', $r) }}" class="btn btn-outline btn-primary btn-sm wms-ikon" data-tip="Detail" aria-label="Detail"><i class="ri-eye-line" aria-hidden="true"></i></a>
                                     @endcan
                                 </td>
                             </tr>

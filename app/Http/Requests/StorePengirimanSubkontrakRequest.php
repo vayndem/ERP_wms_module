@@ -15,10 +15,10 @@ class StorePengirimanSubkontrakRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tanggal' => ['required', 'date'],
+            'tanggal' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
             'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
             'gudang_asal_id' => ['required', 'integer', 'exists:gudangs,id'],
-            'estimasi_kembali' => ['nullable', 'date', 'after_or_equal:tanggal'],
+            'estimasi_kembali' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'after_or_equal:tanggal'],
             'keperluan' => ['nullable', 'string', 'max:191'],
             'keterangan' => ['nullable', 'string', 'max:1000'],
             'details' => ['required', 'array', 'min:1'],

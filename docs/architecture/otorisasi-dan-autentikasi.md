@@ -2,7 +2,7 @@
 
 Siapa boleh melakukan apa, bagaimana login dijaga, dan mengapa beberapa pengaturan bootstrap tampak aneh tetapi wajib.
 
-Referensi lengkap role matrix ada di [`feed.MD`](../../feed.MD) (bagian 3 dan 4). Dokumen ini menjelaskan mekanisme dan alasannya.
+Referensi lengkap role matrix ada di [`feed.MD`](../../feed.MD) (bagian 3 dan 4), dan gambaran alur per role yang bergerak ada di [README](../../README.md#-alur-per-user-dari-awal-sampai-akhir) (sumbernya `docs/alur/alur.js`). Dokumen ini menjelaskan mekanisme dan alasannya.
 
 ## Tujuh role
 
@@ -16,7 +16,7 @@ Referensi lengkap role matrix ada di [`feed.MD`](../../feed.MD) (bagian 3 dan 4)
 | 3 | `warehouse` | operator gudang |
 | 4 | `accounting` | |
 | 5 | `production` (Produksi) | operator gudang terbatas pada gudang yang ditugaskan |
-| 6 | `accounting_manager` | hanya menyetujui (termasuk faktur supplier); ditambah 2026-09-05 |
+| 6 | `accounting_manager` | memutuskan persetujuan maker-checker (faktur supplier, jurnal manual, pembalikan dokumen, perubahan COA/mapping), selebihnya hanya melihat; ditambah 2026-09-05, diperluas 2026-09-16 |
 
 `User` menyediakan `isSuperAdmin()`, `isPurchasing()`, …, `isAccountingManager()`, `isWarehouseOperator()` (warehouse atau produksi), dan `hasAnyRole()`. Kunci seeder pengguna per **role**, bukan email: email adalah atribut yang bisa diubah.
 
@@ -28,7 +28,7 @@ Referensi lengkap role matrix ada di [`feed.MD`](../../feed.MD) (bagian 3 dan 4)
 - `UserPolicy` mengembalikan `false` di semua method kecuali `view` (diri sendiri). Itu bukan kode mati: itulah cara menyatakan "hanya Super Admin" di repo yang melarang cek Super Admin dalam policy.
 - Aturan "pembuat tidak boleh menyetujui" harus di **service**, karena `Gate::before` akan meloloskan Super Admin di policy.
 
-Gate lintas model yang ada: `viewWmsControl`, `operateWarehouse`, `controlInventoryFinance`, `matchSupplierInvoice`, `viewFinancialStatements`, `viewExecutiveDashboard`, `viewProcurementAnalytics`, `viewKinerjaSales`, `tembusPlafonKredit` (Super Admin), `viewPiutangAging`. Selebihnya policy per model (45 file di `app/Policies`, ditemukan otomatis lewat konvensi). Policy baru mengikuti pola: helper privat "siapa boleh" dan "akses gudang", method publik `view/create/update/...` di bawahnya.
+Gate lintas model yang ada: `viewWmsControl`, `operateWarehouse`, `controlInventoryFinance`, `matchSupplierInvoice`, `viewFinancialStatements`, `viewExecutiveDashboard`, `viewProcurementAnalytics`, `viewKinerjaSales`, `tembusPlafonKredit` (Super Admin), `viewPiutangAging`. Selebihnya policy per model (46 file di `app/Policies` per 2026-11-25, ditemukan otomatis lewat konvensi). Policy baru mengikuti pola: helper privat "siapa boleh" dan "akses gudang", method publik `view/create/update/...` di bawahnya.
 
 Tiga controller (`Kit`, `GelombangPengambilan`, `PengeluaranBarang`) tidak punya policy dan tidak tanpa pagar: mereka memakai `Gate::allows('operateWarehouse')` plus `canAccessGudang()` eksplisit. Itu idiom lain, bukan lubang.
 
@@ -42,6 +42,7 @@ Gudang adalah lokasi fisik terpisah dengan admin masing-masing, jadi scoping **d
 
 - `User::accessibleGudangIds($ability)` mengembalikan: semua gudang aktif untuk Super Admin; untuk `warehouse` dan `production` gudang yang tercantum di `pembagian_gudangs` (dengan kolom kemampuan `boleh_menerima`, `boleh_npk`, `boleh_transfer`, `boleh_opname`); array kosong untuk role lain.
 - `canAccessGudang($id, $ability)` membungkusnya dan menolak `null`.
+- Pembagian gudang hanya dibuat, diubah, dan dihapus oleh Super Admin. Semua aksi gudang (kirim memeriksa gudang asal, terima memeriksa gudang tujuan, penerimaan, retur, QC, reservasi) memakai pemeriksaan ini.
 - Controller menyaring daftar lewat `accessibleGudangIds()`; policy dan service memeriksa `canAccessGudang()`.
 - Migrasi `2026_09_13_000004` memberi setiap pengguna warehouse yang sudah ada semua gudang aktif supaya tidak ada yang kehilangan akses di hari pertama. **Pengguna warehouse baru mulai dengan nol gudang**; antrean kerja menyatakannya dengan jelas alih-alih halaman kosong.
 - Cross-dock dijaga di kedua sisi: policy untuk lihat dan batalkan, dan `tandai()` menolak gudang yang tidak boleh diterima pengguna.
@@ -78,6 +79,10 @@ Laravel 12 mendaftarkan `EventServiceProvider`-nya sendiri yang menemukan listen
 ### Nonaktif dan aktif kembali
 
 `UserAccountService::nonaktifkan()` menulis `is_active`, `deactivated_at`, `deactivated_by` lewat `forceFill()->save()`: kolom status akun **tidak** ada di `$fillable` karena tidak boleh datang dari input request. Ia juga mencabut token Sanctum pengguna (`$user->tokens()->delete()`). Admin tidak bisa menonaktifkan dirinya sendiri, dan Super Admin aktif terakhir tidak bisa menurunkan dirinya sendiri.
+
+## Password diganti, sesi lama putus
+
+`AuthenticateSession` dipasang di grup `web`: setelah password diganti sendiri atau direset Super Admin, sesi lain dan cookie "ingat saya" keluar pada permintaan berikutnya. Sesi yang mengganti password sendiri tetap masuk. Di tes, `TestCase::be()` membuang hash sesi supaya `actingAs` berpindah pengguna tetap jalan.
 
 ## Sanctum
 

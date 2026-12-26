@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\BuktiPotong;
 use App\Models\Jurnal;
@@ -13,19 +14,16 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class BuktiPotongService
 {
-    private array $kodeCache = [];
+    private ?Collection $kodeCache = null;
 
     private function kodeAktif(string $kode): ?KodeObjekPajak
     {
-        if (!array_key_exists($kode, $this->kodeCache)) {
-            $this->kodeCache[$kode] = KodeObjekPajak::aktif()->where('kode', $kode)->first();
-        }
+        $this->kodeCache ??= KodeObjekPajak::aktif()->get()->keyBy('kode');
 
-        return $this->kodeCache[$kode];
+        return $this->kodeCache->get($kode);
     }
 
     public function rentang(string $masa): array
@@ -251,27 +249,27 @@ class BuktiPotongService
             $bukti = BuktiPotong::with('pembayaran')->lockForUpdate()->findOrFail($bukti->id);
 
             if (!$bukti->isDraft()) {
-                throw new RuntimeException('Hanya bukti potong berstatus DRAFT yang dapat diterbitkan.');
+                throw new AturanBisnis('Hanya bukti potong berstatus DRAFT yang dapat diterbitkan.');
             }
 
             if ($bukti->pembayaran?->status !== PembayaranFaktur::POSTED) {
-                throw new RuntimeException('Pembayaran sumber sudah dibatalkan; bukti potong tidak dapat diterbitkan.');
+                throw new AturanBisnis('Pembayaran sumber sudah dibatalkan; bukti potong tidak dapat diterbitkan.');
             }
 
             $masalah = $this->masalahPenerbitan($bukti);
 
             if ($masalah !== []) {
-                throw new RuntimeException('Bukti potong belum dapat diterbitkan: ' . implode(' ', $masalah));
+                throw new AturanBisnis('Bukti potong belum dapat diterbitkan: ' . implode(' ', $masalah));
             }
 
             $nomor = trim($nomorBuktiDjp);
 
             if ($nomor === '') {
-                throw new RuntimeException('Nomor bukti potong dari Coretax wajib diisi.');
+                throw new AturanBisnis('Nomor bukti potong dari Coretax wajib diisi.');
             }
 
             if (BuktiPotong::where('nomor_bukti_djp', $nomor)->where('id', '!=', $bukti->id)->exists()) {
-                throw new RuntimeException('Nomor bukti potong ' . $nomor . ' sudah dipakai bukti potong lain.');
+                throw new AturanBisnis('Nomor bukti potong ' . $nomor . ' sudah dipakai bukti potong lain.');
             }
 
             try {
@@ -287,7 +285,7 @@ class BuktiPotongService
                     throw $e;
                 }
 
-                throw new RuntimeException('Nomor bukti potong ' . $nomor . ' sudah dipakai bukti potong lain.');
+                throw new AturanBisnis('Nomor bukti potong ' . $nomor . ' sudah dipakai bukti potong lain.');
             }
 
             return $bukti;
@@ -300,7 +298,7 @@ class BuktiPotongService
             $bukti = BuktiPotong::lockForUpdate()->findOrFail($bukti->id);
 
             if (!in_array($bukti->status, [BuktiPotong::DRAFT, BuktiPotong::DITERBITKAN], true)) {
-                throw new RuntimeException('Bukti potong ini sudah ' . $bukti->status . ' dan tidak dapat dibatalkan lagi.');
+                throw new AturanBisnis('Bukti potong ini sudah ' . $bukti->status . ' dan tidak dapat dibatalkan lagi.');
             }
 
             $bukti->update([
@@ -323,11 +321,11 @@ class BuktiPotongService
                 ->findOrFail($bukti->id);
 
             if (!$lama->isDiterbitkan()) {
-                throw new RuntimeException('Pembetulan hanya dapat dibuat dari bukti potong yang sudah DITERBITKAN.');
+                throw new AturanBisnis('Pembetulan hanya dapat dibuat dari bukti potong yang sudah DITERBITKAN.');
             }
 
             if ($lama->pembayaran?->status !== PembayaranFaktur::POSTED) {
-                throw new RuntimeException('Pembayaran sumber sudah dibatalkan; batalkan bukti potong ini, bukan membuat pembetulan.');
+                throw new AturanBisnis('Pembayaran sumber sudah dibatalkan; batalkan bukti potong ini, bukan membuat pembetulan.');
             }
 
             $baru = BuktiPotong::create($this->dataDariPembayaran($lama->pembayaran) + [
@@ -374,7 +372,7 @@ class BuktiPotongService
 
             try {
                 $akunId = AccountingSetting::accountId(AccountingSetting::PPH_LIABILITY_KEY[$jenis]);
-            } catch (RuntimeException) {
+            } catch (AturanBisnis) {
                 $hasil[$jenis] = ['jenis' => $jenis, 'bukti' => $bukti, 'buku_besar' => null, 'selisih' => null, 'bisa_dihitung' => false];
                 continue;
             }

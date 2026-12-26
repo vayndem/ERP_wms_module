@@ -101,6 +101,8 @@ class SupplierScorecardService
         return DB::table('wms_retur_pembelian as r')
             ->join('wms_penerimaan_barang as lpb', 'lpb.id', '=', 'r.lpb_id')
             ->join('wms_pesanan_pembelian as po', 'po.no_po', '=', 'lpb.no_po')
+            ->where('r.status', 'POSTED')
+            ->where('lpb.status', 'POSTED')
             ->whereBetween('lpb.tanggal', [$from->toDateString(), $to->toDateString()])
             ->groupBy('po.supplier_id')
             ->select('po.supplier_id', DB::raw('SUM(r.total_nilai) as nilai'))
@@ -113,6 +115,7 @@ class SupplierScorecardService
             ->join('wms_pemeriksaan_kualitas_detail as qd', 'qd.quality_inspection_id', '=', 'q.id')
             ->join('wms_penerimaan_barang as lpb', 'lpb.id', '=', 'q.lpb_id')
             ->join('wms_pesanan_pembelian as po', 'po.no_po', '=', 'lpb.no_po')
+            ->where('lpb.status', 'POSTED')
             ->whereBetween('lpb.tanggal', [$from->toDateString(), $to->toDateString()])
             ->groupBy('po.supplier_id')
             ->select([

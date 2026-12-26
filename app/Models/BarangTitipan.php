@@ -20,9 +20,9 @@ class BarangTitipan extends Model
 
     protected $casts = [
         'jumlah' => 'decimal:6',
-        'tanggal_terima' => 'date',
-        'estimasi_kembali' => 'date',
-        'tanggal_kembali' => 'date',
+        'tanggal_terima' => 'date:Y-m-d',
+        'estimasi_kembali' => 'date:Y-m-d',
+        'tanggal_kembali' => 'date:Y-m-d',
         'nilai_taksiran' => 'decimal:2',
     ];
 

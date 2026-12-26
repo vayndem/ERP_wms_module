@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\BaganAkun;
 use App\Models\FakturPenjualan;
@@ -173,7 +174,7 @@ class UangMukaPelangganTest extends TestCase
         $uangMuka = UangMukaPelanggan::where('pelanggan_id', $faktur->pelanggan_id)->firstOrFail();
         $fakturLain = $this->fakturTerposting(500_000);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('milik pelanggan lain');
 
         app(FakturPenjualanService::class)->gunakanUangMuka($fakturLain, $uangMuka, 50_000, today()->toDateString(), $finance);

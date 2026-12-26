@@ -13,6 +13,8 @@ class PesananPembelianDetail extends Model
     protected $table = 'wms_pesanan_pembelian_detail';
     protected $guarded = ['id'];
 
+    protected $casts = ['jumlah' => 'float'];
+
     protected $appends = ['id_bahan', 'id_permintaan'];
 
     public function getIdBahanAttribute(): ?int

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Bom;
 use App\Models\DataPesanan;
 use App\Models\OperasiBom;
@@ -9,7 +10,6 @@ use App\Models\PusatKerja;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class RoutingProduksiService
 {
@@ -18,7 +18,7 @@ class RoutingProduksiService
     public function simpanPusatKerja(array $data, User $user): PusatKerja
     {
         if (isset($data['kapasitas_menit_per_hari']) && (float) $data['kapasitas_menit_per_hari'] > 1440) {
-            throw new RuntimeException('Kapasitas satu pusat kerja tidak bisa melebihi 1.440 menit per hari.');
+            throw new AturanBisnis('Kapasitas satu pusat kerja tidak bisa melebihi 1.440 menit per hari.');
         }
 
         return PusatKerja::create([
@@ -35,11 +35,11 @@ class RoutingProduksiService
     public function ubahStatusPusatKerja(PusatKerja $pusatKerja, string $status): PusatKerja
     {
         if (! in_array($status, [PusatKerja::AKTIF, PusatKerja::NONAKTIF], true)) {
-            throw new RuntimeException('Status pusat kerja tidak dikenal.');
+            throw new AturanBisnis('Status pusat kerja tidak dikenal.');
         }
 
         if ($status === PusatKerja::NONAKTIF && $pusatKerja->operasi()->exists()) {
-            throw new RuntimeException('Pusat kerja masih dipakai routing BOM dan tidak dapat dinonaktifkan.');
+            throw new AturanBisnis('Pusat kerja masih dipakai routing BOM dan tidak dapat dinonaktifkan.');
         }
 
         $pusatKerja->update(['status' => $status]);
@@ -51,7 +51,7 @@ class RoutingProduksiService
     {
         return DB::transaction(function () use ($bom, $operasi) {
             if (empty($operasi)) {
-                throw new RuntimeException('Routing wajib berisi minimal satu operasi.');
+                throw new AturanBisnis('Routing wajib berisi minimal satu operasi.');
             }
 
             $baris = collect($operasi)->map(fn ($item, $index) => [
@@ -63,11 +63,11 @@ class RoutingProduksiService
             ]);
 
             if ($baris->pluck('urutan')->duplicates()->isNotEmpty()) {
-                throw new RuntimeException('Nomor urut operasi tidak boleh kembar dalam satu BOM.');
+                throw new AturanBisnis('Nomor urut operasi tidak boleh kembar dalam satu BOM.');
             }
 
             if ($baris->contains(fn ($item) => $item['urutan'] < 1)) {
-                throw new RuntimeException('Nomor urut operasi dimulai dari 1.');
+                throw new AturanBisnis('Nomor urut operasi dimulai dari 1.');
             }
 
             $nonaktif = PusatKerja::whereIn('id', $baris->pluck('pusat_kerja_id'))
@@ -75,7 +75,7 @@ class RoutingProduksiService
                 ->pluck('kode');
 
             if ($nonaktif->isNotEmpty()) {
-                throw new RuntimeException('Pusat kerja nonaktif tidak dapat dipakai: '.$nonaktif->implode(', ').'.');
+                throw new AturanBisnis('Pusat kerja nonaktif tidak dapat dipakai: '.$nonaktif->implode(', ').'.');
             }
 
             $bom->operasi()->delete();

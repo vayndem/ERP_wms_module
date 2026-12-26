@@ -101,7 +101,7 @@ class LacakPembelianController extends Controller
             return collect();
         }
 
-        $uang = fn ($nilai) => $formatted ? 'Rp ' . number_format($nilai, 0, ',', '.') : (float) $nilai;
+        $uang = fn ($nilai) => $formatted ? 'Rp ' . \App\Support\Rupiah::angka($nilai) : (float) $nilai;
         $angka = fn ($nilai) => $formatted ? number_format($nilai, 2, ',', '.') : (float) $nilai;
 
         $rows = $data['baris']->map(fn ($row) => [
@@ -120,6 +120,7 @@ class LacakPembelianController extends Controller
         ]);
 
         return $rows->push([
+            'ringkasan' => true,
             'bahan' => 'TOTAL',
             'jumlah' => '',
             'nilai_pembelian' => $uang($data['total_nilai_pembelian']),

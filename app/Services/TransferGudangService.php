@@ -2,33 +2,36 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
+use App\Exceptions\DokumenTerkunci;
 use App\Models\AlokasiTransferGudang;
 use App\Models\Bahan;
 use App\Models\Gudang;
 use App\Models\LayerPersediaan;
 use App\Models\LokasiGudang;
 use App\Models\TransferGudang;
+use App\Models\PermintaanPersetujuan;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class TransferGudangService
 {
-    public function __construct(private StokGudangService $stok, private DocumentOperationGuard $operations, private WmsAccountingService $akuntansi) {}
+    public function __construct(private StokGudangService $stok, private DocumentOperationGuard $operations, private WmsAccountingService $akuntansi, private PersetujuanOperasiService $persetujuan) {}
 
     public function konfirmasi(TransferGudang $transfer): TransferGudang
     {
         return DB::transaction(function () use ($transfer) {
             $transfer = TransferGudang::with('details')->lockForUpdate()->findOrFail($transfer->id);
-            if ($transfer->status !== TransferGudang::DIAJUKAN) throw new RuntimeException('Hanya transfer diajukan yang dapat dikonfirmasi.');
+            DokumenTerkunci::jika($transfer->status !== TransferGudang::DIAJUKAN, 'Hanya transfer diajukan yang dapat dikonfirmasi.');
             $this->operations->claim('TRANSFER_GUDANG', $transfer->id, 'SHIP');
             $asal = Gudang::lockForUpdate()->findOrFail($transfer->gudang_asal_id);
             $tujuan = Gudang::lockForUpdate()->findOrFail($transfer->gudang_tujuan_id);
-            if (!$asal->aktif || !$tujuan->aktif) throw new RuntimeException('Gudang asal dan tujuan harus aktif.');
-            if ($asal->jenis === Gudang::RUSAK) throw new RuntimeException('Barang yang sudah masuk Gudang Rusak tidak dapat ditransfer kembali.');
-            if ($asal->jenis === Gudang::CONSIDER) throw new RuntimeException('Barang Consider hanya dapat keluar melalui pemeriksaan Consider.');
-            if ($tujuan->jenis === Gudang::RUSAK) throw new RuntimeException('Barang harus melalui Consider sebelum dinyatakan rusak.');
-            if (!$asal->boleh_transfer || !$tujuan->boleh_transfer) throw new RuntimeException('Gudang tidak mengizinkan transfer.');
+            if (!$asal->aktif || !$tujuan->aktif) throw new AturanBisnis('Gudang asal dan tujuan harus aktif.');
+            if ($asal->jenis === Gudang::RUSAK) throw new AturanBisnis('Barang yang sudah masuk Gudang Rusak tidak dapat ditransfer kembali.');
+            if ($asal->jenis === Gudang::CONSIDER) throw new AturanBisnis('Barang Consider hanya dapat keluar melalui pemeriksaan Consider.');
+            if ($tujuan->jenis === Gudang::RUSAK) throw new AturanBisnis('Barang harus melalui Consider sebelum dinyatakan rusak.');
+            if (!$asal->boleh_transfer || !$tujuan->boleh_transfer) throw new AturanBisnis('Gudang tidak mengizinkan transfer.');
 
             foreach ($transfer->details as $detail) {
                 $this->stok->saldo($asal->id, $detail->bahan_id);
@@ -70,14 +73,14 @@ class TransferGudangService
         return DB::transaction(function () use ($transfer, $received, $notes, $locations, $userId) {
             $actorId = $userId ?? Auth::id();
             $transfer = TransferGudang::with('details.alokasi')->lockForUpdate()->findOrFail($transfer->id);
-            if ($transfer->status !== TransferGudang::DIKIRIM) throw new RuntimeException('Hanya transfer dalam perjalanan yang dapat diterima.');
+            DokumenTerkunci::jika($transfer->status !== TransferGudang::DIKIRIM, 'Hanya transfer dalam perjalanan yang dapat diterima.');
             $this->operations->claim('TRANSFER_GUDANG', $transfer->id, 'RECEIVE');
             $tujuan = Gudang::lockForUpdate()->findOrFail($transfer->gudang_tujuan_id);
             $lokasi = LokasiGudang::whereIn('id', array_unique(array_filter(array_values($locations))))->get()->keyBy('id');
 
             foreach ($transfer->details as $detail) {
                 $quantity = array_key_exists($detail->id, $received) ? (float) $received[$detail->id] : (float) $detail->jumlah_dikirim;
-                if ($quantity < 0 || $quantity > (float) $detail->jumlah_dikirim) throw new RuntimeException('Jumlah diterima tidak valid.');
+                if ($quantity < 0 || $quantity > (float) $detail->jumlah_dikirim) throw new AturanBisnis('Jumlah diterima tidak valid.');
                 $allocations = $detail->alokasi;
                 $sentValue = (float) $allocations->sum('total_nilai');
                 $average = (float) $detail->jumlah_dikirim > 0 ? $sentValue / (float) $detail->jumlah_dikirim : 0;
@@ -103,7 +106,25 @@ class TransferGudangService
             $tanggalTerima = now();
             $transfer->update(['status' => TransferGudang::DITERIMA, 'diterima_oleh' => $actorId, 'diterima_pada' => $tanggalTerima, 'catatan_penerimaan' => $notes, 'dikonfirmasi_oleh' => $actorId, 'dikonfirmasi_pada' => $tanggalTerima]);
             $this->akuntansi->postPenerimaanTransfer($transfer, $tanggalTerima->toDateString());
+            $this->ajukanPembebananSelisih($transfer, (int) $actorId);
             return $transfer->fresh('details');
         });
+    }
+
+    private function ajukanPembebananSelisih(TransferGudang $transfer, int $pemohonId): void
+    {
+        if ($transfer->details->doesntContain(fn ($detail) => (float) $detail->jumlah_selisih > 0)) {
+            return;
+        }
+
+        $this->persetujuan->ajukan(
+            PermintaanPersetujuan::SELISIH_TRANSFER,
+            PersetujuanOperasiService::HAPUS_SELISIH,
+            "Bebankan barang kurang transfer {$transfer->nomor_transfer} sebagai kerugian",
+            [],
+            $transfer->catatan_penerimaan ?: 'Jumlah diterima kurang dari jumlah dikirim.',
+            User::findOrFail($pemohonId),
+            $transfer,
+        );
     }
 }

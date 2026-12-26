@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class DocumentOperationGuard
 {
@@ -18,6 +18,6 @@ class DocumentOperationGuard
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        if ($inserted !== 1) throw new RuntimeException('Operasi dokumen sudah pernah diproses; permintaan duplikat ditolak.');
+        if ($inserted !== 1) throw new AturanBisnis('Operasi dokumen sudah pernah diproses; permintaan duplikat ditolak.');
     }
 }

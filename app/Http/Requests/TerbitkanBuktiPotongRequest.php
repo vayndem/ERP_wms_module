@@ -15,7 +15,7 @@ class TerbitkanBuktiPotongRequest extends FormRequest
     {
         return [
             'nomor_bukti_djp' => 'required|string|max:60',
-            'tanggal_diterbitkan' => 'nullable|date|before_or_equal:today',
+            'tanggal_diterbitkan' => 'nullable|date_format:Y-m-d|after_or_equal:2000-01-01|before_or_equal:today',
         ];
     }
 

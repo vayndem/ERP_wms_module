@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\DataPesanan;
 use App\Models\JamKerjaProduksi;
 use App\Models\PusatKerja;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class SerapanProduksiService
 {
@@ -27,27 +27,27 @@ class SerapanProduksiService
             $pusatKerja = PusatKerja::lockForUpdate()->findOrFail($pusatKerja->id);
 
             if (!$pesanan->menerimaBiaya()) {
-                throw new RuntimeException(
+                throw new AturanBisnis(
                     "Perintah kerja {$pesanan->nomor} sudah tidak menerima biaya baru, jadi jam kerja tidak dapat diserap ke sini."
                 );
             }
 
             if ($pusatKerja->status !== PusatKerja::AKTIF) {
-                throw new RuntimeException('Pusat kerja ini sudah tidak aktif.');
+                throw new AturanBisnis('Pusat kerja ini sudah tidak aktif.');
             }
 
             $jam = round((float) $data['jam'], 2);
 
             if ($jam <= 0) {
-                throw new RuntimeException('Jam kerja harus lebih besar dari nol.');
+                throw new AturanBisnis('Jam kerja harus lebih besar dari nol.');
             }
 
             $tarifTenagaKerja = round((float) $pusatKerja->tarif_tenaga_kerja_per_jam, 2);
             $tarifOverhead = round((float) $pusatKerja->tarif_overhead_per_jam, 2);
 
             if ($tarifTenagaKerja <= 0 && $tarifOverhead <= 0) {
-                throw new RuntimeException(
-                    "Pusat kerja {$pusatKerja->nama} belum punya tarif per jam, jadi tidak ada yang bisa diserap. Isi tarifnya lebih dulu."
+                throw new AturanBisnis(
+                    "Pusat kerja {$pusatKerja->nama} belum punya tarif per jam, jadi tidak ada yang bisa diserap. Accounting perlu mengisi tarifnya lebih dulu."
                 );
             }
 
@@ -98,7 +98,7 @@ class SerapanProduksiService
             $pesanan = $jamKerja->pesanan;
 
             if (!$pesanan || !$pesanan->menerimaBiaya()) {
-                throw new RuntimeException(
+                throw new AturanBisnis(
                     'Perintah kerja ini sudah disegel, jadi jam kerjanya tidak dapat ditarik kembali. Catat koreksinya pada perintah kerja baru.'
                 );
             }

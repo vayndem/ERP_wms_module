@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Gudang;
 use App\Models\Pelanggan;
 use App\Models\PesananPenjualan;
@@ -10,7 +11,6 @@ use App\Models\User;
 use App\Services\PenjualanService;
 use App\Services\PlafonKreditService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use RuntimeException;
 use Tests\TestCase;
 
 class PlafonKreditTest extends TestCase
@@ -54,7 +54,7 @@ class PlafonKreditTest extends TestCase
         $sales = User::where('type', User::ROLE_PURCHASING)->firstOrFail();
         $pelanggan = $this->pelanggan(1_000_000);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('melewati plafon kredit');
 
         app(PenjualanService::class)->buatPesanan($this->dataPesanan($pelanggan, 2_000_000), $sales);
@@ -89,7 +89,7 @@ class PlafonKreditTest extends TestCase
         try {
             app(PenjualanService::class)->buatPesanan($this->dataPesanan($pelanggan, 5_000_000), $admin);
             $this->fail('Super Admin tanpa alasan tertulis seharusnya tetap ditolak.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString('alasan', mb_strtolower($e->getMessage()));
         }
 
@@ -116,7 +116,7 @@ class PlafonKreditTest extends TestCase
 
         $sesudah = $service->eksposur($pelanggan);
 
-        $this->assertEqualsWithDelta(2_000_000, $sesudah['dipesan_belum_kirim'], 0.01,
+        $this->assertEqualsWithDelta(2_220_000, $sesudah['dipesan_belum_kirim'], 0.01,
             'Pesanan yang belum dikirim harus ikut menahan plafon, kalau tidak pelanggan bisa memesan berkali-kali.');
         $this->assertEqualsWithDelta(0.0, $sesudah['piutang'], 0.01);
     }
@@ -128,7 +128,7 @@ class PlafonKreditTest extends TestCase
 
         app(PenjualanService::class)->buatPesanan($this->dataPesanan($pelanggan, 2_000_000), $sales);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         app(PenjualanService::class)->buatPesanan($this->dataPesanan($pelanggan, 2_000_000), $sales);
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Bom;
 use App\Models\DataPesanan;
 use App\Models\LayerPersediaan;
@@ -9,7 +10,6 @@ use App\Models\PemakaianBarang;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class BomService
 {
@@ -29,21 +29,21 @@ class BomService
                 ]);
 
             if ($komponen->pluck('bahan_id')->duplicates()->isNotEmpty()) {
-                throw new RuntimeException('Satu bahan komponen hanya boleh muncul sekali dalam satu BOM.');
+                throw new AturanBisnis('Satu bahan komponen hanya boleh muncul sekali dalam satu BOM.');
             }
 
             if ($komponen->pluck('bahan_id')->contains((int) $data['bahan_id'])) {
-                throw new RuntimeException('Bahan hasil tidak boleh menjadi komponen dirinya sendiri.');
+                throw new AturanBisnis('Bahan hasil tidak boleh menjadi komponen dirinya sendiri.');
             }
 
             if ($komponen->contains(fn ($baris) => $baris['jumlah'] <= 0.000001)) {
-                throw new RuntimeException('Jumlah komponen harus lebih besar dari nol.');
+                throw new AturanBisnis('Jumlah komponen harus lebih besar dari nol.');
             }
 
             $jumlahHasil = round((float) ($data['jumlah_hasil'] ?? 1), 6);
 
             if ($jumlahHasil <= 0.000001) {
-                throw new RuntimeException('Jumlah hasil BOM harus lebih besar dari nol.');
+                throw new AturanBisnis('Jumlah hasil BOM harus lebih besar dari nol.');
             }
 
             $this->pastikanBelumPunyaBomAktif((int) $data['bahan_id']);
@@ -69,7 +69,7 @@ class BomService
     public function ubahStatus(Bom $bom, string $status): Bom
     {
         if (!in_array($status, [Bom::AKTIF, Bom::NONAKTIF], true)) {
-            throw new RuntimeException('Status BOM tidak dikenal.');
+            throw new AturanBisnis('Status BOM tidak dikenal.');
         }
 
         if ($status === Bom::AKTIF) {
@@ -90,14 +90,14 @@ class BomService
             ->exists();
 
         if ($bentrok) {
-            throw new RuntimeException('Bahan ini sudah punya BOM aktif. Nonaktifkan yang lama lebih dulu.');
+            throw new AturanBisnis('Bahan ini sudah punya BOM aktif. Nonaktifkan yang lama lebih dulu.');
         }
     }
 
     public function hapus(Bom $bom): void
     {
         if ($bom->isAktif()) {
-            throw new RuntimeException('Nonaktifkan BOM lebih dulu sebelum menghapusnya.');
+            throw new AturanBisnis('Nonaktifkan BOM lebih dulu sebelum menghapusnya.');
         }
 
         $bom->details()->delete();

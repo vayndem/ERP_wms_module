@@ -72,7 +72,7 @@
                                         <td><input type="checkbox" name="pick_ids[]" value="{{ $pick->id }}" class="checkbox checkbox-sm"></td>
                                         <td class="font-semibold">{{ $pick->number }}</td>
                                         <td class="text-end">{{ $pick->lines->count() }}</td>
-                                        <td><span class="badge badge-ghost badge-sm">{{ $pick->status }}</span></td>
+                                        <td><span class="badge badge-ghost badge-sm"><x-kode :nilai="$pick->status" /></span></td>
                                     </tr>
                                 @empty
                                     <tr><td colspan="4" class="py-6 text-center text-base-content/50">Tidak ada perintah pengambilan bebas di gudang ini.</td></tr>
@@ -105,7 +105,7 @@
                                     </p>
                                 </div>
                                 <span class="badge badge-sm {{ ['DIRENCANAKAN' => 'badge-ghost', 'DIRILIS' => 'badge-info', 'SELESAI' => 'badge-success', 'DIBATALKAN' => 'badge-error'][$wave->status] ?? 'badge-ghost' }}">
-                                    {{ $wave->status }}
+                                    <x-kode :nilai="$wave->status" />
                                 </span>
                             </div>
 

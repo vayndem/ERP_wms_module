@@ -16,9 +16,9 @@
         </div>
         <span class="badge badge-primary badge-outline">{{ $jumlahTugas ?? 0 }} tugas</span>
     </div>
-    <div role="tablist" class="tabs tabs-boxed mx-4 mt-4 flex-nowrap overflow-x-auto" aria-label="Kelompok tenggat tugas">
+    <div role="tablist" class="wms-pilihan mx-4 mt-4 flex-nowrap overflow-x-auto" aria-label="Kelompok tenggat tugas">
         @foreach ($kelompokTugas as $namaKelompok => $items)
-            <button type="button" role="tab" class="tab shrink-0 gap-2" :class="tab === @js($namaKelompok) && 'tab-active'" :aria-selected="tab === @js($namaKelompok)" @click="tab = @js($namaKelompok)">
+            <button type="button" role="tab" class="wms-pilihan-item shrink-0 gap-2" :class="tab === @js($namaKelompok) && 'tab-active'" :aria-selected="tab === @js($namaKelompok)" @click="tab = @js($namaKelompok)">
                 {{ $namaKelompok }} <span class="badge badge-sm">{{ $items->count() }}</span>
             </button>
         @endforeach
@@ -36,7 +36,7 @@
                             <div class="flex flex-col gap-3 p-4 transition-colors hover:bg-base-200/50 motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="badge badge-sm badge-outline">{{ $item['jenis'] }}</span>
+                                        <span class="badge badge-sm badge-outline"><x-kode :nilai="$item['jenis']" /></span>
                                         <span class="tooltip tooltip-bottom" data-tip="{{ $item['tanggal']->format('d-m-Y') }}">
                                             <span class="badge badge-sm {{ $toneClasses[$item['tone']] }}">{{ $item['relatif'] }}</span>
                                         </span>

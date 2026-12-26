@@ -14,7 +14,7 @@ class StokGudangPolicy
 
     private function canAccess(User $u, StokGudang $m): bool
     {
-        if (!$u->isProduction()) {
+        if (!$u->isWarehouseOperator()) {
             return true;
         }
 

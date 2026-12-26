@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\SelesaikanBarangTitipanRequest;
 use App\Http\Requests\StoreBarangTitipanRequest;
 use App\Http\Requests\StorePengeluaranBarangRequest;
@@ -13,7 +15,6 @@ use App\Models\Supplier;
 use App\Services\PengeluaranBarangService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use RuntimeException;
 
 class PengeluaranBarangController extends Controller
 {
@@ -49,11 +50,13 @@ class PengeluaranBarangController extends Controller
 
     public function kirim(PengeluaranBarang $pengeluaran)
     {
-        $this->assertBoleh();
+        $this->authorize('operateWarehouse');
 
         try {
             $this->service->kirim($pengeluaran);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['pengeluaran' => $e->getMessage()]);
         }
 
@@ -70,7 +73,9 @@ class PengeluaranBarangController extends Controller
                 (array) $data['baris'],
                 $data['tanggal_kembali'],
             );
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['pengeluaran' => $e->getMessage()]);
         }
 
@@ -79,11 +84,13 @@ class PengeluaranBarangController extends Controller
 
     public function destroy(PengeluaranBarang $pengeluaran)
     {
-        $this->assertBoleh();
+        $this->authorize('operateWarehouse');
 
         try {
             $this->service->batalkan($pengeluaran);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['pengeluaran' => $e->getMessage()]);
         }
 
@@ -108,7 +115,9 @@ class PengeluaranBarangController extends Controller
                 (string) $data['status'],
                 $data['tanggal_kembali'] ?? today()->toDateString(),
             );
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['titipan' => $e->getMessage()]);
         }
 

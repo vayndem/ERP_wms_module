@@ -8,12 +8,12 @@
                 <p class="text-base-content/60">Neraca Saldo, Buku Besar, Laba Rugi, dan Neraca berdasarkan jurnal yang sudah diposting.</p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('financial-statements.neraca.pdf', ['as_of' => $asOf->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a href="{{ route('financial-statements.neraca.excel', ['as_of' => $asOf->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-ekspor">
+                    <a aria-label="Unduh PDF" href="{{ route('financial-statements.neraca.pdf', ['as_of' => $asOf->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                        <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                    <a aria-label="Unduh Excel" href="{{ route('financial-statements.neraca.excel', ['as_of' => $asOf->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                        <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                </div>
             </div>
         </div>
 
@@ -38,7 +38,7 @@
                                     <tr>
                                         <td class="w-24 font-bold">{{ $row['account']->kode_akun }}</td>
                                         <td>{{ $row['account']->nama_akun }}</td>
-                                        <td class="text-end">Rp {{ number_format($row['amount'], 0, ',', '.') }}</td>
+                                        <td class="text-end"><x-angka :n="$row['amount']" /></td>
                                     </tr>
                                 @empty
                                     <tr>
@@ -47,7 +47,7 @@
                                 @endforelse
                                 <tr class="bg-base-200/40 font-bold">
                                     <td colspan="2" class="text-end">Total Aset</td>
-                                    <td class="text-end">Rp {{ number_format($data['total_aset'], 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$data['total_aset']" /></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -63,7 +63,7 @@
                                     <tr>
                                         <td class="w-24 font-bold">{{ $row['account']->kode_akun }}</td>
                                         <td>{{ $row['account']->nama_akun }}</td>
-                                        <td class="text-end">Rp {{ number_format($row['amount'], 0, ',', '.') }}</td>
+                                        <td class="text-end"><x-angka :n="$row['amount']" /></td>
                                     </tr>
                                 @empty
                                     <tr>
@@ -72,7 +72,7 @@
                                 @endforelse
                                 <tr class="bg-base-200/40 font-bold">
                                     <td colspan="2" class="text-end">Total Liabilitas</td>
-                                    <td class="text-end">Rp {{ number_format($data['total_liabilitas'], 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$data['total_liabilitas']" /></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -86,22 +86,22 @@
                                     <tr>
                                         <td class="w-24 font-bold">{{ $row['account']->kode_akun }}</td>
                                         <td>{{ $row['account']->nama_akun }}</td>
-                                        <td class="text-end">Rp {{ number_format($row['amount'], 0, ',', '.') }}</td>
+                                        <td class="text-end"><x-angka :n="$row['amount']" /></td>
                                     </tr>
                                 @endforeach
                                 <tr>
                                     <td class="w-24">-</td>
                                     <td>
                                         Laba Ditahan Berjalan
-                                        <span class="tooltip" data-tip="Akumulasi laba/rugi berjalan sejak sistem digunakan, karena belum ada proses tutup buku formal.">
+                                        <span tabindex="0" role="img" title="Akumulasi laba/rugi berjalan sejak sistem digunakan, karena belum ada proses tutup buku formal." aria-label="Akumulasi laba/rugi berjalan sejak sistem digunakan, karena belum ada proses tutup buku formal.">
                                             <i class="fa-solid fa-circle-info text-base-content/40"></i>
                                         </span>
                                     </td>
-                                    <td class="text-end">Rp {{ number_format($data['laba_ditahan_berjalan'], 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$data['laba_ditahan_berjalan']" /></td>
                                 </tr>
                                 <tr class="bg-base-200/40 font-bold">
                                     <td colspan="2" class="text-end">Total Ekuitas</td>
-                                    <td class="text-end">Rp {{ number_format($data['total_ekuitas'], 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$data['total_ekuitas']" /></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -111,7 +111,7 @@
 
             <div class="mx-4 mb-4 flex items-center justify-between rounded-lg bg-base-200 p-4">
                 <span class="font-bold">Total Liabilitas + Ekuitas</span>
-                <span class="text-lg font-bold">Rp {{ number_format($data['total_liabilitas'] + $data['total_ekuitas'], 0, ',', '.') }}</span>
+                <span class="text-lg font-bold"><x-angka :n="$data['total_liabilitas'] + $data['total_ekuitas']" /></span>
             </div>
         </div>
     </div>

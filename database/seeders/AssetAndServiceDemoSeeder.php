@@ -245,9 +245,9 @@ class AssetAndServiceDemoSeeder extends Seeder
                 $accounting->postInvoice($invoiceLunas);
 
                 $fullPayment = PembayaranFaktur::create([
-                    'payment_number' => $numbers->financial('PY', today()->addDay()),
+                    'payment_number' => $numbers->financial('PY', today()),
                     'invoice_lpb_id' => $invoiceLunas->id,
-                    'tanggal_pembayaran' => today()->addDay(),
+                    'tanggal_pembayaran' => today(),
                     'metode_pembayaran' => 'Transfer Bank BCA - Lunas',
                     'coa_kas_bank_id' => $bank->id,
                     'jumlah_pembayaran' => 1470000,

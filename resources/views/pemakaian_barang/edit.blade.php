@@ -95,7 +95,7 @@
                 <div class="form-control">
                     <label class="label"><span class="label-text font-semibold">Jumlah Barang <span
                                 class="text-error">*</span></span></label>
-                    <input type="number" step="any" name="jumlah" class="input input-bordered"
+                    <input type="number" data-money-input data-quantity data-decimals="6" step="any" name="jumlah" class="input input-bordered"
                         value="{{ $npk->jumlah }}" required>
                     <span id="npk_edit_unit_help" class="label-text-alt mt-1 text-base-content/50"></span>
                 </div>

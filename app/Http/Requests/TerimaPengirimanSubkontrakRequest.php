@@ -18,7 +18,7 @@ class TerimaPengirimanSubkontrakRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tanggal' => ['required', 'date'],
+            'tanggal' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
             'kembali' => ['required', 'array', 'min:1'],
             'kembali.*' => ['nullable', 'numeric', 'min:0'],
         ];

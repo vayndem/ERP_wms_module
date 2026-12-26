@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\Bahan;
 use App\Models\DataPesanan;
@@ -19,7 +20,6 @@ use App\Services\StokGudangService;
 use App\Services\WmsAccountingService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 use Tests\TestCase;
 
 class PembatalanPerintahKerjaTest extends TestCase
@@ -194,7 +194,7 @@ class PembatalanPerintahKerjaTest extends TestCase
         try {
             $service->batalkan($wo->fresh());
             $this->fail('Pembatalan ganda seharusnya ditolak.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString('sudah dibatalkan', $e->getMessage());
         }
 
@@ -202,7 +202,7 @@ class PembatalanPerintahKerjaTest extends TestCase
         $this->bebankan($lain, $stok, $user);
         $service->selesaikan($lain->fresh(), 4, $user);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('sudah selesai');
 
         $service->batalkan($lain->fresh());

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Bahan;
 use App\Models\Bom;
 use App\Models\Gudang;
@@ -14,7 +15,6 @@ use App\Services\DataPesananService;
 use App\Services\PenjualanService;
 use App\Services\RoutingProduksiService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use RuntimeException;
 use Tests\TestCase;
 
 class RoutingProduksiTest extends TestCase
@@ -108,7 +108,7 @@ class RoutingProduksiTest extends TestCase
         $bom = $this->bom($user, $produk);
         $pusat = $this->pusatKerja($user, 'DUP');
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('tidak boleh kembar');
 
         app(RoutingProduksiService::class)->simpanOperasi($bom, [
@@ -132,7 +132,7 @@ class RoutingProduksiTest extends TestCase
         try {
             $service->ubahStatusPusatKerja($pusat, PusatKerja::NONAKTIF);
             $this->fail('Pusat kerja yang masih dipakai routing seharusnya tidak bisa dinonaktifkan.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString('masih dipakai', $e->getMessage());
         }
 
@@ -141,7 +141,7 @@ class RoutingProduksiTest extends TestCase
 
         $bomLain = $this->bom($user, Bahan::whereKeyNot($produk->id)->firstOrFail());
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('nonaktif tidak dapat dipakai');
 
         $service->simpanOperasi($bomLain, [
@@ -153,7 +153,7 @@ class RoutingProduksiTest extends TestCase
     {
         $user = $this->produksi();
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('1.440 menit');
 
         app(RoutingProduksiService::class)->simpanPusatKerja([
@@ -219,7 +219,7 @@ class RoutingProduksiTest extends TestCase
         try {
             $service->simpanOperasi($bom->fresh(), []);
             $this->fail('Service seharusnya menolak routing kosong, bukan hanya form request-nya.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString('minimal satu operasi', $e->getMessage());
         }
 

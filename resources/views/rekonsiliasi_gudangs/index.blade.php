@@ -20,7 +20,7 @@
                 @foreach ([['Nilai Layer', $layer_value], ['Persediaan GL', $inventory_gl_value], ['Selisih Nilai', $value_difference]] as [$label, $value])
                     <div class="card border border-base-300 bg-base-100 p-4 shadow-sm">
                         <p class="text-sm text-base-content/50">{{ $label }}</p>
-                        <p class="text-xl font-bold {{ str_contains($label, 'Selisih') && abs($value) > .01 ? 'text-error' : '' }}">Rp {{ number_format($value, 2, ',', '.') }}</p>
+                        <p class="text-xl font-bold {{ str_contains($label, 'Selisih') && abs($value) > .01 ? 'text-error' : '' }}">Rp&nbsp;{{ number_format($value, 2, ',', '.') }}</p>
                     </div>
                 @endforeach
             </div>
@@ -51,9 +51,9 @@
                                             <span class="badge badge-ghost badge-sm">jurnal tanpa gudang</span>
                                         @endif
                                     </td>
-                                    <td class="text-end">Rp {{ number_format($baris['nilai_buku_besar'], 2, ',', '.') }}</td>
-                                    <td class="text-end">Rp {{ number_format($baris['nilai_layer'], 2, ',', '.') }}</td>
-                                    <td class="text-end {{ abs($baris['selisih']) > .01 ? 'text-error font-semibold' : '' }}">Rp {{ number_format($baris['selisih'], 2, ',', '.') }}</td>
+                                    <td class="text-end">Rp&nbsp;{{ number_format($baris['nilai_buku_besar'], 2, ',', '.') }}</td>
+                                    <td class="text-end">Rp&nbsp;{{ number_format($baris['nilai_layer'], 2, ',', '.') }}</td>
+                                    <td class="text-end {{ abs($baris['selisih']) > .01 ? 'text-error font-semibold' : '' }}">Rp&nbsp;{{ number_format($baris['selisih'], 2, ',', '.') }}</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="4" class="py-3 text-center text-base-content/50">Belum ada nilai persediaan untuk direkonsiliasi.</td></tr>
@@ -131,7 +131,7 @@
                                 <td>{{ rtrim(rtrim(number_format((float) $r->selisih, 6, ',', '.'), '0'), ',') }}</td>
                                 <td>{{ rtrim(rtrim(number_format((float) $r->stok_direservasi, 6, ',', '.'), '0'), ',') }}</td>
                                 <td class="{{ $selisihRsv ? 'font-bold text-error' : '' }}">{{ rtrim(rtrim(number_format((float) $r->reservasi_hidup, 6, ',', '.'), '0'), ',') }}</td>
-                                @if ($financial)<td>Rp {{ number_format($r->layer_value, 2, ',', '.') }}</td>@endif
+                                @if ($financial)<td>Rp&nbsp;{{ number_format($r->layer_value, 2, ',', '.') }}</td>@endif
                                 <td>
                                     <span class="badge {{ !$selisihQty && !$selisihRsv ? 'badge-success' : 'badge-error' }}">
                                         {{ match (true) {

@@ -2,13 +2,14 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
+use App\Exceptions\DokumenTerkunci;
 use App\Models\BaganAkun;
 use App\Models\LayerPersediaan;
 use App\Models\Jurnal;
 use App\Models\BiayaTambahan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class LandedCostService
 {
@@ -19,21 +20,21 @@ class LandedCostService
         $this->periods->assertOpen($cost->date, 'Landed cost');
         return DB::transaction(function () use ($cost) {
             $cost = BiayaTambahan::with('allocations.layer.bahan.tipeBarang')->lockForUpdate()->findOrFail($cost->id);
-            if ($cost->status !== 'DRAFT') throw new RuntimeException('Landed cost sudah diposting.');
-            if ($cost->allocations->isEmpty()) throw new RuntimeException('Landed cost belum memiliki alokasi layer.');
-            if (abs((float) $cost->allocations->sum('allocated_amount') - (float) $cost->total_amount) > .01) throw new RuntimeException('Total alokasi landed cost tidak sama dengan dokumen.');
+            DokumenTerkunci::jika($cost->status !== 'DRAFT', 'Landed cost sudah diposting.');
+            if ($cost->allocations->isEmpty()) throw new AturanBisnis('Landed cost belum memiliki alokasi layer.');
+            if (abs((float) $cost->allocations->sum('allocated_amount') - (float) $cost->total_amount) > .01) throw new AturanBisnis('Total alokasi landed cost tidak sama dengan dokumen.');
 
             $debits = [];
             foreach ($cost->allocations as $allocation) {
                 $layer = LayerPersediaan::lockForUpdate()->findOrFail($allocation->inventory_layer_id);
-                if ((float) $layer->remaining_quantity <= 0) throw new RuntimeException('Landed cost hanya dapat dialokasikan ke layer aktif.');
+                if ((float) $layer->remaining_quantity <= 0) throw new AturanBisnis('Landed cost hanya dapat dialokasikan ke layer aktif.');
                 $increment = (float) $allocation->allocated_amount / (float) $layer->remaining_quantity;
                 $before = (float) $layer->unit_cost;
                 $after = round($before + $increment, 4);
                 $layer->update(['unit_cost' => $after]);
                 $allocation->update(['unit_cost_before' => $before, 'unit_cost_after' => $after]);
                 $account = $layer->bahan?->tipeBarang?->coa_persediaan_id;
-                if (!$account) throw new RuntimeException('Mapping akun persediaan bahan landed cost belum lengkap.');
+                if (!$account) throw new AturanBisnis('Mapping akun persediaan bahan landed cost belum lengkap.');
                 BaganAkun::assertUsable($account, [['ASET', 'DEBIT']], 'landed cost persediaan');
                 $kunci = $account . ':' . (int) $layer->gudang_id;
                 $debits[$kunci] ??= ['coa_id' => $account, 'gudang_id' => $layer->gudang_id, 'jumlah' => 0.0];
@@ -53,12 +54,12 @@ class LandedCostService
     {
         DB::transaction(function () use ($cost, $layerIds) {
             $cost = BiayaTambahan::lockForUpdate()->findOrFail($cost->id);
-            if ($cost->status !== 'DRAFT') throw new RuntimeException('Alokasi dokumen posted tidak dapat diubah.');
+            DokumenTerkunci::jika($cost->status !== 'DRAFT', 'Alokasi dokumen posted tidak dapat diubah.');
             $layers = LayerPersediaan::whereIn('id', $layerIds)->where('remaining_quantity', '>', 0)->get();
-            if ($layers->count() !== count(array_unique($layerIds))) throw new RuntimeException('Layer landed cost tidak valid.');
+            if ($layers->count() !== count(array_unique($layerIds))) throw new AturanBisnis('Layer landed cost tidak valid.');
             $weights = $layers->mapWithKeys(fn ($layer) => [$layer->id => $cost->allocation_basis === 'QUANTITY' ? (float) $layer->remaining_quantity : (float) $layer->remaining_quantity * (float) $layer->unit_cost]);
             $totalWeight = (float) $weights->sum();
-            if ($totalWeight <= 0) throw new RuntimeException('Dasar alokasi landed cost harus lebih besar dari nol.');
+            if ($totalWeight <= 0) throw new AturanBisnis('Dasar alokasi landed cost harus lebih besar dari nol.');
             $cost->allocations()->delete();
             $allocated = 0.0;
             foreach ($layers->values() as $index => $layer) {

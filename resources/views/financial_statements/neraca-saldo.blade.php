@@ -8,12 +8,12 @@
                 <p class="text-base-content/60">Neraca Saldo, Buku Besar, Laba Rugi, dan Neraca berdasarkan jurnal yang sudah diposting.</p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('financial-statements.neraca-saldo.pdf', ['as_of' => $asOf->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a href="{{ route('financial-statements.neraca-saldo.excel', ['as_of' => $asOf->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-ekspor">
+                    <a aria-label="Unduh PDF" href="{{ route('financial-statements.neraca-saldo.pdf', ['as_of' => $asOf->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                        <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                    <a aria-label="Unduh Excel" href="{{ route('financial-statements.neraca-saldo.excel', ['as_of' => $asOf->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                        <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                </div>
             </div>
         </div>
 
@@ -43,8 +43,8 @@
                             <tr>
                                 <td class="font-bold text-primary">{{ $row['account']->kode_akun }}</td>
                                 <td>{{ $row['account']->nama_akun }}</td>
-                                <td class="text-end">{{ $row['debit'] > 0 ? 'Rp ' . number_format($row['debit'], 0, ',', '.') : '-' }}</td>
-                                <td class="text-end">{{ $row['kredit'] > 0 ? 'Rp ' . number_format($row['kredit'], 0, ',', '.') : '-' }}</td>
+                                <td class="text-end">{{ $row['debit'] > 0 ? \App\Support\Rupiah::tampil($row['debit']) : '-' }}</td>
+                                <td class="text-end">{{ $row['kredit'] > 0 ? \App\Support\Rupiah::tampil($row['kredit']) : '-' }}</td>
                             </tr>
                         @empty
                             <tr>
@@ -55,8 +55,8 @@
                     <tfoot>
                         <tr class="font-bold">
                             <td colspan="2" class="text-end">Total</td>
-                            <td class="text-end">Rp {{ number_format($data['total_debit'], 0, ',', '.') }}</td>
-                            <td class="text-end">Rp {{ number_format($data['total_kredit'], 0, ',', '.') }}</td>
+                            <td class="text-end"><x-angka :n="$data['total_debit']" /></td>
+                            <td class="text-end"><x-angka :n="$data['total_kredit']" /></td>
                         </tr>
                     </tfoot>
                 </table>

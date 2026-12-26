@@ -11,7 +11,7 @@ class KapitalisasiAset extends Model
     protected $guarded = ['id'];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'nilai' => 'decimal:2',
         'nilai_sebelum' => 'decimal:2',
         'nilai_sesudah' => 'decimal:2',

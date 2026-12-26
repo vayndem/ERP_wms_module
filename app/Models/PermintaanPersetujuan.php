@@ -15,10 +15,12 @@ class PermintaanPersetujuan extends Model
 
     public const PEMBALIKAN_DOKUMEN = 'PEMBALIKAN_DOKUMEN';
     public const PERUBAHAN_COA = 'PERUBAHAN_COA';
+    public const SELISIH_TRANSFER = 'SELISIH_TRANSFER';
 
     public const LABEL_JENIS = [
         self::PEMBALIKAN_DOKUMEN => 'Pembalikan Dokumen',
         self::PERUBAHAN_COA => 'Perubahan Bagan Akun',
+        self::SELISIH_TRANSFER => 'Selisih Transfer',
     ];
 
     protected $fillable = [
@@ -55,6 +57,15 @@ class PermintaanPersetujuan extends Model
     public function isPending(): bool
     {
         return $this->status === self::PENDING;
+    }
+
+    public static function referensiMenunggu(string $subJenis, string $model): array
+    {
+        return self::pending()
+            ->where('sub_jenis', $subJenis)
+            ->where('referensi_type', (new $model)->getMorphClass())
+            ->pluck('referensi_id')
+            ->all();
     }
 
     public function scopePending($query)

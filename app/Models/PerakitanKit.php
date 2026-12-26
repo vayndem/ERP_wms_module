@@ -22,7 +22,7 @@ class PerakitanKit extends Model
     public const URAI = 'URAI';
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'jumlah_kit' => 'decimal:6',
         'nilai_total' => 'decimal:2',
         'diposting_pada' => 'datetime',

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\StorePesananPenjualanRequest;
 use App\Http\Requests\StoreSuratJalanRequest;
 use App\Models\Bahan;
@@ -10,8 +12,8 @@ use App\Models\Pelanggan;
 use App\Models\PesananPenjualan;
 use App\Models\User;
 use App\Services\PenjualanService;
+use App\Services\HargaTersembunyi;
 use Illuminate\Http\Request;
-use RuntimeException;
 
 class PesananPenjualanController extends Controller
 {
@@ -29,6 +31,10 @@ class PesananPenjualanController extends Controller
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString();
+
+        if ($request->user()->cannot('lihatHarga')) {
+            HargaTersembunyi::dariModel($pesanan->items());
+        }
 
         return view('pesanan_penjualan.index', compact('pesanan', 'status'));
     }
@@ -49,7 +55,9 @@ class PesananPenjualanController extends Controller
     {
         try {
             $pesanan = $this->penjualan->buatPesanan($request->validated(), $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withInput()->withErrors(['pesanan' => $e->getMessage()]);
         }
 
@@ -61,7 +69,11 @@ class PesananPenjualanController extends Controller
     {
         $this->authorize('view', $pesanan);
 
-        $pesanan->load(['pelanggan', 'gudang', 'sales', 'details.bahan', 'suratJalan']);
+        $pesanan->load(['pelanggan', 'gudang', 'sales', 'details' => fn ($query) => $query->with('bahan')->denganJumlahTerikat(), 'suratJalan']);
+
+        if (request()->user()->cannot('lihatHarga')) {
+            HargaTersembunyi::dariModel([$pesanan]);
+        }
 
         return view('pesanan_penjualan.show', compact('pesanan'));
     }
@@ -70,7 +82,9 @@ class PesananPenjualanController extends Controller
     {
         try {
             $suratJalan = $this->penjualan->buatSuratJalan($pesanan, $request->validated(), $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['pesanan' => $e->getMessage()]);
         }
 

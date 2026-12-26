@@ -14,7 +14,7 @@ class TransferGudang extends Model
     public const DITERIMA = 'DITERIMA';
     public const DIBATALKAN = 'DIBATALKAN';
     protected $guarded = ['id'];
-    protected $casts = ['tanggal' => 'date', 'diajukan_pada' => 'datetime', 'dikonfirmasi_pada' => 'datetime', 'dikirim_pada' => 'datetime', 'diterima_pada' => 'datetime'];
+    protected $casts = ['tanggal' => 'date:Y-m-d', 'diajukan_pada' => 'datetime', 'dikonfirmasi_pada' => 'datetime', 'dikirim_pada' => 'datetime', 'diterima_pada' => 'datetime'];
     public function gudangAsal()
     {
         return $this->belongsTo(Gudang::class, 'gudang_asal_id');

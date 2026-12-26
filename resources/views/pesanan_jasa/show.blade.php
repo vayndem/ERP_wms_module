@@ -5,7 +5,7 @@
         <div class="mb-4 flex items-center justify-between">
             <div>
                 <h3 class="text-2xl font-bold">{{ $po->no_po }}</h3>
-                <p class="text-base-content/60">{{ $po->supplier->nama }} · {{ $po->tanggal }}</p>
+                <p class="text-base-content/60">{{ $po->supplier->nama }} · {{ \Illuminate\Support\Carbon::parse($po->tanggal)->format('d/m/Y') }}</p>
             </div>
             @unless($hasActiveBap)
                 <a href="{{ route('penerimaan-jasa.create', ['po' => $po->id]) }}" class="btn btn-primary">Buat Penerimaan Jasa</a>
@@ -43,7 +43,7 @@
                                     @endif
                                 </td>
                                 @if ($financial)
-                                    <td class="text-end">Rp {{ number_format($d->subtotal, 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$d->subtotal" /></td>
                                 @endif
                             </tr>
                         @endforeach

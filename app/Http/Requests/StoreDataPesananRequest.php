@@ -16,7 +16,7 @@ class StoreDataPesananRequest extends FormRequest
     {
         return [
             'pesanan_penjualan_detail_id' => ['required', 'integer', 'exists:wms_pesanan_penjualan_detail,id'],
-            'tanggal' => ['required', 'date'],
+            'tanggal' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
             'gudang_id' => ['nullable', 'integer', 'exists:gudangs,id'],
             'jumlah_rencana' => ['required', 'numeric', 'gt:0'],
             'keterangan' => ['nullable', 'string', 'max:1000'],

@@ -2,14 +2,16 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\FakturPenjualan;
 use App\Models\PenerimaanPembayaran;
+use App\Models\ReturPenjualan;
 use App\Models\UangMukaPelanggan;
 use App\Models\SuratJalan;
 use App\Models\SuratJalanDetail;
 use App\Models\User;
+use App\Models\TaxRate;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class FakturPenjualanService
 {
@@ -21,12 +23,13 @@ class FakturPenjualanService
     public function buatDariSuratJalan(SuratJalan $suratJalan, array $data, User $user): FakturPenjualan
     {
         return DB::transaction(function () use ($suratJalan, $data, $user) {
-            $suratJalan = SuratJalan::with('details', 'pesanan', 'pelanggan')
+            $suratJalan = SuratJalan::with('pesanan', 'pelanggan')
                 ->lockForUpdate()
                 ->findOrFail($suratJalan->id);
+            $suratJalan->load(SuratJalan::relasiTagihanTerkunci());
 
             if (!$suratJalan->isPosted()) {
-                throw new RuntimeException('Hanya surat jalan yang sudah diposting yang dapat difakturkan.');
+                throw new AturanBisnis('Hanya surat jalan yang sudah diposting yang dapat difakturkan.');
             }
 
             $pesanan = $suratJalan->pesanan;
@@ -72,7 +75,7 @@ class FakturPenjualanService
             }
 
             if (!$adaBaris) {
-                throw new RuntimeException('Seluruh baris surat jalan ini sudah difakturkan.');
+                throw new AturanBisnis('Seluruh baris surat jalan ini sudah difakturkan.');
             }
 
             return $this->hitungTotal($faktur);
@@ -84,7 +87,7 @@ class FakturPenjualanService
         $faktur->loadMissing('details');
 
         $dpp = round((float) $faktur->details->sum('total_harga'), 2);
-        $ppn = $faktur->is_ppn ? round($dpp * (float) $faktur->tarif_ppn / 100, 2) : 0.0;
+        $ppn = $faktur->is_ppn ? TaxRate::ppnRupiah($dpp, (float) $faktur->tarif_ppn) : 0.0;
         $total = round($dpp + $ppn, 2);
 
         $faktur->update([
@@ -103,11 +106,7 @@ class FakturPenjualanService
             $faktur = FakturPenjualan::with('details', 'pelanggan')->lockForUpdate()->findOrFail($faktur->id);
 
             if (!$faktur->isDraft()) {
-                throw new RuntimeException('Hanya faktur penjualan draft yang dapat diposting.');
-            }
-
-            if ($faktur->is_ppn && !$faktur->no_faktur_pajak) {
-                throw new RuntimeException('Nomor seri faktur pajak wajib diisi untuk faktur ber-PPN.');
+                throw new AturanBisnis('Hanya faktur penjualan draft yang dapat diposting.');
             }
 
             $jurnal = $this->akuntansi->postFakturPenjualan($faktur);
@@ -141,13 +140,13 @@ class FakturPenjualanService
             $faktur = FakturPenjualan::lockForUpdate()->findOrFail($faktur->id);
 
             if (!$faktur->isTertagih()) {
-                throw new RuntimeException('Faktur ini tidak dalam status yang dapat menerima pembayaran.');
+                throw new AturanBisnis('Faktur ini tidak dalam status yang dapat menerima pembayaran.');
             }
 
             $jumlah = round((float) $data['jumlah'], 2);
 
             if ($jumlah <= 0) {
-                throw new RuntimeException('Nilai pembayaran harus lebih besar dari nol.');
+                throw new AturanBisnis('Nilai pembayaran harus lebih besar dari nol.');
             }
 
             $terpakai = round(min($jumlah, (float) $faktur->sisa_tagihan), 2);
@@ -196,29 +195,29 @@ class FakturPenjualanService
             $uangMuka = UangMukaPelanggan::lockForUpdate()->findOrFail($uangMuka->id);
 
             if (!$faktur->isTertagih()) {
-                throw new RuntimeException('Faktur ini tidak dalam status yang dapat menerima pembayaran.');
+                throw new AturanBisnis('Faktur ini tidak dalam status yang dapat menerima pembayaran.');
             }
 
             if ((int) $uangMuka->pelanggan_id !== (int) $faktur->pelanggan_id) {
-                throw new RuntimeException('Uang muka ini milik pelanggan lain.');
+                throw new AturanBisnis('Uang muka ini milik pelanggan lain.');
             }
 
             if (!$uangMuka->isAktif()) {
-                throw new RuntimeException('Uang muka ini sudah habis terpakai.');
+                throw new AturanBisnis('Uang muka ini sudah habis terpakai.');
             }
 
             $jumlah = round($jumlah, 2);
 
             if ($jumlah <= 0) {
-                throw new RuntimeException('Nilai pemakaian uang muka harus lebih besar dari nol.');
+                throw new AturanBisnis('Nilai pemakaian uang muka harus lebih besar dari nol.');
             }
 
             if ($jumlah > (float) $uangMuka->sisa + 0.005) {
-                throw new RuntimeException('Nilai pemakaian melebihi sisa uang muka.');
+                throw new AturanBisnis('Nilai pemakaian melebihi sisa uang muka.');
             }
 
             if ($jumlah > (float) $faktur->sisa_tagihan + 0.005) {
-                throw new RuntimeException('Nilai pemakaian melebihi sisa tagihan faktur.');
+                throw new AturanBisnis('Nilai pemakaian melebihi sisa tagihan faktur.');
             }
 
             $pembayaran = PenerimaanPembayaran::create([
@@ -250,10 +249,48 @@ class FakturPenjualanService
         });
     }
 
+    public function terapkanRetur(FakturPenjualan $faktur, ReturPenjualan $retur, float $porsiPiutang, float $porsiSaldo, $tanggal, User $user): void
+    {
+        if ($porsiPiutang > 0) {
+            $faktur->update(['grand_total' => max(0, round((float) $faktur->grand_total - $porsiPiutang, 2))]);
+            $this->sinkronSisaTagihan($faktur);
+        }
+
+        if ($porsiSaldo <= 0) {
+            return;
+        }
+
+        $saldo = UangMukaPelanggan::where('retur_penjualan_id', $retur->id)->lockForUpdate()->first();
+
+        if ($saldo) {
+            $saldo->update([
+                'jumlah' => round((float) $saldo->jumlah + $porsiSaldo, 2),
+                'sisa' => round((float) $saldo->sisa + $porsiSaldo, 2),
+                'status' => UangMukaPelanggan::AKTIF,
+            ]);
+
+            return;
+        }
+
+        UangMukaPelanggan::create([
+            'nomor' => $this->numbers->external('UMP'),
+            'tanggal' => $tanggal,
+            'pelanggan_id' => $faktur->pelanggan_id,
+            'asal' => UangMukaPelanggan::ASAL_RETUR,
+            'retur_penjualan_id' => $retur->id,
+            'jumlah' => $porsiSaldo,
+            'sisa' => $porsiSaldo,
+            'status' => UangMukaPelanggan::AKTIF,
+            'keterangan' => "Retur {$retur->nomor} atas faktur {$faktur->nomor}",
+            'dibuat_oleh' => $user->id,
+        ]);
+    }
+
     public function sinkronSisaTagihan(FakturPenjualan $faktur): FakturPenjualan
     {
         $dibayar = round((float) $faktur->pembayaran()
             ->where('status', PenerimaanPembayaran::POSTED)
+            ->lockForUpdate()
             ->sum('jumlah'), 2);
 
         $total = round((float) $faktur->grand_total, 2);
@@ -268,8 +305,8 @@ class FakturPenjualanService
 
     public function sisaBelumTerfaktur(SuratJalan $suratJalan)
     {
-        return $suratJalan->details()
-            ->get()
+        return $suratJalan->loadMissing('details.fakturDetails.faktur', 'details.returDetails.retur.faktur')
+            ->details
             ->filter(fn (SuratJalanDetail $detail) => $detail->sisaFaktur() > 0.000001);
     }
 }

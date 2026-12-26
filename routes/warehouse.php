@@ -43,7 +43,9 @@ Route::middleware('auth')->group(function () {
     Route::resource('penerimaan-barang', PenerimaanBarangController::class)->parameters(['penerimaan-barang' => 'lpb'])->except(['edit']);
 
     Route::get('retur-pembelian/lpb-detail/{id_lpb}', [ReturPembelianController::class, 'getLpbDetail'])->name('retur-pembelian.get-lpb-detail');
+    Route::post('retur-pembelian/pratinjau', [ReturPembelianController::class, 'pratinjau'])->name('retur-pembelian.pratinjau');
     Route::resource('retur-pembelian', ReturPembelianController::class)->only(['index', 'create', 'store', 'show']);
+    Route::post('retur-pembelian/{returPembelian}/nota-retur', [\App\Http\Controllers\NotaReturController::class, 'pembelian'])->name('retur-pembelian.nota-retur');
 
     Route::get('pemakaian-barang-report/pdf', [PemakaianBarangController::class, 'reportPdf'])->name('pemakaian-barang.report.pdf');
     Route::get('pemakaian-barang-report/excel', [PemakaianBarangController::class, 'reportExcel'])->name('pemakaian-barang.report.excel');
@@ -59,6 +61,8 @@ Route::middleware('auth')->group(function () {
     Route::post('stock-opname/{stock_opname}/approve', [StockOpnameController::class, 'approve'])->name('stock-opname.approve');
     Route::post('stock-opname/{stock_opname}/reject', [StockOpnameController::class, 'reject'])->name('stock-opname.reject');
     Route::post('stock-opname/{stock_opname}/post', [StockOpnameController::class, 'post'])->name('stock-opname.post');
+    Route::post('stock-opname/{stock_opname}/recount', [StockOpnameController::class, 'recount'])->name('stock-opname.recount');
+    Route::post('stock-opname/{stock_opname}/cancel', [StockOpnameController::class, 'cancel'])->name('stock-opname.cancel');
     Route::resource('stock-opname', StockOpnameController::class);
 
     Route::prefix('wms-control')->name('wms-control.')->group(function () {

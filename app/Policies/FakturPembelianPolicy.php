@@ -42,18 +42,43 @@ class FakturPembelianPolicy
         return $this->canManageInvoices($user);
     }
 
+    private function memilikiPembayaran(FakturPembelian $invoice): bool
+    {
+        $nilai = $invoice->getAttribute('memiliki_pembayaran');
+
+        return $nilai !== null ? (bool) $nilai : $invoice->payments()->exists();
+    }
+
+    private function memilikiJurnalFaktur(FakturPembelian $invoice): bool
+    {
+        $nilai = $invoice->getAttribute('memiliki_jurnal_faktur');
+
+        return $nilai !== null
+            ? (bool) $nilai
+            : \App\Models\Jurnal::where('sumber_transaksi', 'INVOICE_SUPPLIER')->where('reff_id', $invoice->id)->exists();
+    }
+
     public function update(User $user, FakturPembelian $invoice): bool
     {
         return $this->canManageInvoices($user)
-            && $invoice->status !== FakturPembelian::VOID
-            && !$invoice->payments()->exists()
-            && $invoice->match_status === 'PENDING'
-            && !\App\Models\Jurnal::where('sumber_transaksi', 'INVOICE_SUPPLIER')->where('reff_id', $invoice->id)->exists();
+            && $invoice->status === FakturPembelian::PENDING_APPROVAL
+            && !$this->memilikiPembayaran($invoice)
+            && !$this->memilikiJurnalFaktur($invoice);
     }
 
     public function delete(User $user, FakturPembelian $invoice): bool
     {
-        return $this->canManageInvoices($user) && $invoice->status !== FakturPembelian::VOID && !$invoice->payments()->exists();
+        return $this->canManageInvoices($user) && $invoice->status !== FakturPembelian::VOID && !$this->memilikiPembayaran($invoice);
+    }
+
+    public function isiNomorPajak(User $user, FakturPembelian $invoice): bool
+    {
+        return $this->canManageInvoices($user) && $invoice->bisaIsiNomorPajak();
+    }
+
+    public function catatPpnImpor(User $user): bool
+    {
+        return $this->canPayInvoices($user);
     }
 
     public function pay(User $user, FakturPembelian $invoice): bool
@@ -67,6 +92,16 @@ class FakturPembelianPolicy
     public function voidPayment(User $user, FakturPembelian $invoice): bool
     {
         return $this->canPayInvoices($user) && $invoice->status !== FakturPembelian::VOID;
+    }
+
+    public function buatNotaDiskon(User $user, FakturPembelian $invoice): bool
+    {
+        return $this->canManageInvoices($user);
+    }
+
+    public function setujuiNotaDiskon(User $user, FakturPembelian $invoice): bool
+    {
+        return $this->canApproveInvoices($user);
     }
 
     public function approve(User $user, FakturPembelian $invoice): bool

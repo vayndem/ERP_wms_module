@@ -51,7 +51,7 @@
                                     <strong>{{ $d->description }}</strong>
                                 </div>
                                 @if ($financial)
-                                    <span>Nilai kontrak Rp {{ number_format($d->subtotal, 0, ',', '.') }}</span>
+                                    <span>Nilai kontrak <x-angka :n="$d->subtotal" /></span>
                                 @else
                                     <span class="badge badge-info badge-outline">Akan mulai dikerjakan</span>
                                 @endif
@@ -73,7 +73,7 @@
                                     <label class="font-semibold">Alokasi Datapesanan (total 100%)</label>
                                     <div class="allocation-row mt-1 grid grid-cols-1 gap-2 md:grid-cols-12">
                                         <input required name="items[{{ $i }}][allocations][0][datapesanan_code]" class="input input-bordered md:col-span-7" placeholder="Kode Datapesanan">
-                                        <input required type="number" min=".0001" max="100" step=".0001" name="items[{{ $i }}][allocations][0][percentage]" class="input input-bordered md:col-span-4" value="100">
+                                        <input required type="number" data-money-input data-quantity data-decimals="4" min=".0001" max="100" step=".0001" name="items[{{ $i }}][allocations][0][percentage]" class="input input-bordered md:col-span-4" value="100">
                                         <button type="button" class="btn btn-outline btn-error remove-allocation md:col-span-1">&times;</button>
                                     </div>
                                     <button type="button" class="btn btn-outline btn-primary btn-sm add-allocation mt-2">+ Datapesanan</button>

@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\CrossDock;
+use App\Models\LayerPersediaan;
 use App\Models\PenerimaanBarang;
 use App\Models\PenerimaanBarangDetail;
 use App\Models\PesananPenjualan;
@@ -13,7 +15,6 @@ use App\Models\SuratJalan;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class CrossDockService
 {
@@ -34,6 +35,7 @@ class CrossDockService
         $batas = now()->subDays($hariTerakhir)->startOfDay();
 
         $pesanan = PesananPenjualanDetail::with(['bahan', 'pesanan.pelanggan'])
+            ->denganJumlahTerikat()
             ->whereHas('pesanan', fn ($query) => $query
                 ->where('status', PesananPenjualan::OPEN)
                 ->when($gudangId, fn ($q) => $q->where('gudang_id', $gudangId))
@@ -48,16 +50,42 @@ class CrossDockService
         $penerimaan = $this->penerimaanTerkini($pesanan->pluck('bahan_id')->unique(), $batas);
         $terpakai = $this->jumlahTerpakaiPerDetail($penerimaan->pluck('detail_id'));
 
+        $aktifPerDetail = CrossDock::whereIn('pesanan_penjualan_detail_id', $pesanan->pluck('id'))
+            ->where('status', CrossDock::DIRESERVASI)
+            ->selectRaw('pesanan_penjualan_detail_id, SUM(jumlah) as total')
+            ->groupBy('pesanan_penjualan_detail_id')
+            ->pluck('total', 'pesanan_penjualan_detail_id');
+        $saldoStok = StokGudang::whereIn('gudang_id', $pesanan->map(fn ($detail) => (int) $detail->pesanan->gudang_id)->unique())
+            ->whereIn('bahan_id', $pesanan->pluck('bahan_id')->unique())
+            ->get()
+            ->keyBy(fn (StokGudang $saldo) => (int) $saldo->gudang_id.'-'.(int) $saldo->bahan_id);
+
+        $layerTersedia = LayerPersediaan::whereIn('gudang_id', $saldoStok->pluck('gudang_id')->unique())
+            ->whereIn('bahan_id', $saldoStok->pluck('bahan_id')->unique())
+            ->where('stock_status', 'AVAILABLE')
+            ->where('remaining_quantity', '>', 0)
+            ->where(function ($query) {
+                $query->whereNull('inventory_lot_id')->orWhereHas('lot', fn ($lot) => $lot
+                    ->where('blocked', false)
+                    ->where(fn ($expiry) => $expiry->whereNull('expires_at')->orWhereDate('expires_at', '>=', today())));
+            })
+            ->groupBy('gudang_id', 'bahan_id')
+            ->selectRaw('gudang_id, bahan_id, SUM(remaining_quantity) as total')
+            ->get()
+            ->keyBy(fn ($layer) => (int) $layer->gudang_id.'-'.(int) $layer->bahan_id);
+
         return $pesanan
-            ->flatMap(function (PesananPenjualanDetail $detail) use ($penerimaan, $terpakai) {
+            ->flatMap(function (PesananPenjualanDetail $detail) use ($penerimaan, $terpakai, $aktifPerDetail, $saldoStok, $layerTersedia) {
                 $gudang = (int) $detail->pesanan->gudang_id;
-                $sisaPesanan = round($detail->sisaKirim() - $this->jumlahAktifPesanan((int) $detail->id), 6);
+                $sisaPesanan = round($detail->sisaKirim() - round((float) ($aktifPerDetail[$detail->id] ?? 0), 6), 6);
 
                 if ($sisaPesanan <= 0.000001) {
                     return collect();
                 }
 
-                $bebas = $this->stokBebas($gudang, (int) $detail->bahan_id);
+                $kunciStok = $gudang.'-'.(int) $detail->bahan_id;
+                $saldo = $saldoStok->get($kunciStok);
+                $bebas = $saldo ? max(0, (float) ($layerTersedia->get($kunciStok)?->total ?? 0) - (float) $saldo->stok_direservasi) : 0.0;
 
                 return $penerimaan
                     ->where('bahan_id', (int) $detail->bahan_id)
@@ -107,40 +135,40 @@ class CrossDockService
             $jumlah = round((float) $data['jumlah'], 6);
 
             if ($jumlah <= 0.000001) {
-                throw new RuntimeException('Jumlah cross dock harus lebih besar dari nol.');
+                throw new AturanBisnis('Jumlah cross dock harus lebih besar dari nol.');
             }
 
             if ($lpb->status !== PenerimaanBarang::POSTED) {
-                throw new RuntimeException('Hanya penerimaan barang yang sudah diposting yang dapat di-cross dock.');
+                throw new AturanBisnis('Hanya penerimaan barang yang sudah diposting yang dapat di-cross dock.');
             }
 
             if ((int) $penerimaanDetail->id_bahan !== (int) $pesananDetail->bahan_id) {
-                throw new RuntimeException('Bahan pada penerimaan dan pesanan penjualan tidak sama.');
+                throw new AturanBisnis('Bahan pada penerimaan dan pesanan penjualan tidak sama.');
             }
 
             if (!$pesananDetail->pesanan || !$pesananDetail->pesanan->isOpen()) {
-                throw new RuntimeException('Pesanan penjualan sudah tidak terbuka.');
+                throw new AturanBisnis('Pesanan penjualan sudah tidak terbuka.');
             }
 
             if ((int) $lpb->gudang_id !== (int) $pesananDetail->pesanan->gudang_id) {
-                throw new RuntimeException('Gudang penerimaan berbeda dengan gudang pengiriman pesanan.');
+                throw new AturanBisnis('Gudang penerimaan berbeda dengan gudang pengiriman pesanan.');
             }
 
             if (!$user->canAccessGudang((int) $lpb->gudang_id, 'receive')) {
-                throw new RuntimeException('Anda tidak punya akses ke gudang penerimaan ini.');
+                throw new AturanBisnis('Anda tidak punya akses ke gudang penerimaan ini.');
             }
 
             $sisaPesanan = $pesananDetail->sisaKirim() - $this->jumlahAktifPesanan($pesananDetail->id);
 
             if ($jumlah > $sisaPesanan + 0.000001) {
-                throw new RuntimeException('Jumlah melebihi sisa pesanan yang belum terikat surat jalan atau cross dock.');
+                throw new AturanBisnis('Jumlah melebihi sisa pesanan yang belum terikat surat jalan atau cross dock.');
             }
 
             $sisaLpb = (float) $penerimaanDetail->jumlah_barang_diterima
                 - (float) ($this->jumlahTerpakaiPerDetail(collect([$penerimaanDetail->id]))[$penerimaanDetail->id] ?? 0);
 
             if ($jumlah > $sisaLpb + 0.000001) {
-                throw new RuntimeException('Jumlah melebihi sisa baris penerimaan yang belum di-cross dock.');
+                throw new AturanBisnis('Jumlah melebihi sisa baris penerimaan yang belum di-cross dock.');
             }
 
             $crossDock = CrossDock::create([
@@ -177,7 +205,7 @@ class CrossDockService
             $crossDock = CrossDock::lockForUpdate()->findOrFail($crossDock->id);
 
             if (!$crossDock->isAktif()) {
-                throw new RuntimeException('Hanya cross dock berstatus DIRESERVASI yang dapat dibatalkan.');
+                throw new AturanBisnis('Hanya cross dock berstatus DIRESERVASI yang dapat dibatalkan.');
             }
 
             $this->lepaskanReservasi($crossDock);

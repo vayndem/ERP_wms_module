@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\FakturPembelian;
 use App\Models\KursPenutup;
@@ -9,7 +10,6 @@ use App\Models\RevaluasiKurs;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class RevaluasiKursService
 {
@@ -36,8 +36,15 @@ class RevaluasiKursService
         $kurs = $this->kursPenutup($periode);
         $sudah = RevaluasiKurs::where('periode', $periode)->exists();
 
-        $baris = $this->fakturValasTerbuka()
-            ->map(function (FakturPembelian $faktur) use ($kurs, $periode) {
+        $fakturTerbuka = $this->fakturValasTerbuka();
+        $akumulasiPerFaktur = RevaluasiKurs::whereIn('faktur_pembelian_id', $fakturTerbuka->pluck('id'))
+            ->where('periode', '<', $periode)
+            ->groupBy('faktur_pembelian_id')
+            ->selectRaw('faktur_pembelian_id, SUM(selisih) as total')
+            ->pluck('total', 'faktur_pembelian_id');
+
+        $baris = $fakturTerbuka
+            ->map(function (FakturPembelian $faktur) use ($kurs, $periode, $akumulasiPerFaktur) {
                 $mataUang = strtoupper((string) $faktur->mata_uang_asing);
                 $kursTransaksi = (float) $faktur->kurs;
 
@@ -46,7 +53,7 @@ class RevaluasiKursService
                 }
 
                 $valas = round((float) $faktur->sisa_tagihan / $kursTransaksi, 2);
-                $akumulasi = $this->akumulasiSelisih((int) $faktur->id, $periode);
+                $akumulasi = round((float) ($akumulasiPerFaktur[$faktur->id] ?? 0), 2);
                 $nilaiLama = round((float) $faktur->sisa_tagihan + $akumulasi, 2);
                 $kursBaru = $kurs->has($mataUang) ? (float) $kurs[$mataUang]->kurs : null;
 
@@ -94,17 +101,22 @@ class RevaluasiKursService
     {
         return DB::transaction(function () use ($periode, $user) {
             if (RevaluasiKurs::where('periode', $periode)->exists()) {
-                throw new RuntimeException("Revaluasi kurs periode {$periode} sudah pernah diposting.");
+                throw new AturanBisnis("Revaluasi kurs periode {$periode} sudah pernah diposting.");
+            }
+
+            $lebihBaru = RevaluasiKurs::where('periode', '>', $periode)->max('periode');
+            if ($lebihBaru) {
+                throw new AturanBisnis("Periode {$lebihBaru} sudah direvaluasi. Revaluasi periode {$periode} yang lebih lama akan dihitung ganda dan tidak bisa diposting.");
             }
 
             $hasil = $this->hitung($periode);
 
             if ($hasil['baris']->isEmpty()) {
-                throw new RuntimeException('Tidak ada tagihan mata uang asing yang masih terbuka pada periode ini.');
+                throw new AturanBisnis('Tidak ada tagihan mata uang asing yang masih terbuka pada periode ini.');
             }
 
             if (!$hasil['siap']) {
-                throw new RuntimeException('Masih ada mata uang yang kurs penutupnya belum diisi.');
+                throw new AturanBisnis('Masih ada mata uang yang kurs penutupnya belum diisi.');
             }
 
             $tanggal = $this->akhirPeriode($periode);
@@ -136,13 +148,6 @@ class RevaluasiKursService
     public function akumulasiSeluruh(): float
     {
         return round((float) RevaluasiKurs::sum('selisih'), 2);
-    }
-
-    private function akumulasiSelisih(int $fakturId, string $periodeSampai): float
-    {
-        return round((float) RevaluasiKurs::where('faktur_pembelian_id', $fakturId)
-            ->where('periode', '<', $periodeSampai)
-            ->sum('selisih'), 2);
     }
 
     private function fakturValasTerbuka(): Collection

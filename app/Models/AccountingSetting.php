@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Exceptions\AturanBisnis;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use RuntimeException;
 
 class AccountingSetting extends Model
 {
@@ -21,6 +21,7 @@ class AccountingSetting extends Model
     public const BIAYA_ONGKIR = 'BIAYA_ONGKIR';
     public const DISKON_PEMBELIAN = 'DISKON_PEMBELIAN';
     public const UANG_MUKA_SUPPLIER = 'UANG_MUKA_SUPPLIER';
+    public const PPH23_DIBAYAR_DIMUKA = 'PPH23_DIBAYAR_DIMUKA';
     public const HUTANG_PPH_BADAN = 'HUTANG_PPH_BADAN';
     public const BEBAN_PPH_BADAN = 'BEBAN_PPH_BADAN';
     public const ASET_PAJAK_TANGGUHAN = 'ASET_PAJAK_TANGGUHAN';
@@ -70,6 +71,7 @@ class AccountingSetting extends Model
             self::BIAYA_ONGKIR => [['BEBAN', 'DEBIT']],
             self::DISKON_PEMBELIAN => [['BEBAN', 'KREDIT']],
             self::UANG_MUKA_SUPPLIER => [['ASET', 'DEBIT']],
+            self::PPH23_DIBAYAR_DIMUKA => [['ASET', 'DEBIT']],
             self::HUTANG_PPH_BADAN => [['LIABILITAS', 'KREDIT']],
             self::BEBAN_PPH_BADAN => [['BEBAN', 'DEBIT']],
             self::ASET_PAJAK_TANGGUHAN => [['ASET', 'DEBIT']],
@@ -95,7 +97,7 @@ class AccountingSetting extends Model
             || !isset($expected[$key])
             || !$setting->coa->isUsableFor($expected[$key])
         ) {
-            throw new RuntimeException("Mapping akun {$key} belum diatur atau akun tidak aktif.");
+            throw new AturanBisnis("Mapping akun {$key} belum diatur atau akun tidak aktif.");
         }
 
         return (int) $setting->coa_id;

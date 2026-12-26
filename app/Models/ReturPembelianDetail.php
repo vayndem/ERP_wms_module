@@ -13,7 +13,8 @@ class ReturPembelianDetail extends Model
 
     protected $fillable = [
         'retur_pembelian_id',
-        'lpb_detail_id',
+        'total_pemasok',
+        'lpb_detail_id', 'inventory_layer_id',
         'jumlah_retur',
         'harga',
         'total_harga',

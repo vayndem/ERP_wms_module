@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Models\BaganAkun;
 use App\Http\Requests\SimpanCatatanLaporanKeuanganRequest;
 use App\Http\Requests\StorePerhitunganPajakPenghasilanRequest;
@@ -11,7 +13,6 @@ use App\Services\FinancialStatementService;
 use App\Services\PajakPenghasilanService;
 use App\Services\RekonsiliasiFiskalService;
 use App\Exports\FinancialStatementExport;
-use RuntimeException;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -28,7 +29,7 @@ class FinancialStatementController extends Controller
 
     private function fiskalSections(array $data, bool $formatted): array
     {
-        $uang = fn ($nilai) => $formatted ? 'Rp ' . number_format($nilai, 0, ',', '.') : (float) $nilai;
+        $uang = fn ($nilai) => $formatted ? 'Rp ' . \App\Support\Rupiah::angka($nilai) : (float) $nilai;
         $baris = fn ($rows, string $kolom) => collect($rows)->map(fn ($row) => [
             'nama_akun' => $row['kode_akun'] . ' — ' . $row['nama_akun'],
             'jumlah' => $uang($row[$kolom]),
@@ -69,7 +70,9 @@ class FinancialStatementController extends Controller
                 (float) $request->validated('peredaran_bruto'),
                 $request->validated('posting_date'),
             );
-        } catch (RuntimeException $exception) {
+        } catch (QueryException $exception) {
+            throw $exception;
+        } catch (AturanBisnis $exception) {
             return back()->withErrors($exception->getMessage())->withInput();
         }
 
@@ -107,7 +110,7 @@ class FinancialStatementController extends Controller
                 ['key' => 'jumlah', 'label' => 'Jumlah', 'align' => 'right'],
             ],
             'sections' => $this->fiskalSections($data, true),
-            'footer' => 'Laba (Rugi) Fiskal: Rp ' . number_format($data['laba_fiskal'], 0, ',', '.'),
+            'footer' => 'Laba (Rugi) Fiskal: Rp ' . \App\Support\Rupiah::angka($data['laba_fiskal']),
             'generatedAt' => now(),
         ])->stream('rekonsiliasi-fiskal.pdf');
     }
@@ -150,8 +153,8 @@ class FinancialStatementController extends Controller
         $rows = $data['rows']->map(fn ($row) => [
             'kode_akun' => $row['account']->kode_akun,
             'nama_akun' => $row['account']->nama_akun,
-            'debit' => 'Rp ' . number_format($row['debit'], 0, ',', '.'),
-            'kredit' => 'Rp ' . number_format($row['kredit'], 0, ',', '.'),
+            'debit' => 'Rp ' . \App\Support\Rupiah::angka($row['debit']),
+            'kredit' => 'Rp ' . \App\Support\Rupiah::angka($row['kredit']),
         ]);
 
         return Pdf::loadView('reports.financial-statement-pdf', [
@@ -165,8 +168,8 @@ class FinancialStatementController extends Controller
             'sections' => [
                 ['label' => null, 'rows' => $rows, 'subtotal' => [
                     'nama_akun' => 'Total',
-                    'debit' => 'Rp ' . number_format($data['total_debit'], 0, ',', '.'),
-                    'kredit' => 'Rp ' . number_format($data['total_kredit'], 0, ',', '.'),
+                    'debit' => 'Rp ' . \App\Support\Rupiah::angka($data['total_debit']),
+                    'kredit' => 'Rp ' . \App\Support\Rupiah::angka($data['total_kredit']),
                 ]],
             ],
             'generatedAt' => now(),
@@ -237,9 +240,9 @@ class FinancialStatementController extends Controller
             'tanggal' => $row['tanggal']->format('d-m-Y'),
             'no_jurnal' => $row['no_jurnal'],
             'keterangan' => $row['keterangan'] ?: '-',
-            'debit' => 'Rp ' . number_format($row['debit'], 0, ',', '.'),
-            'kredit' => 'Rp ' . number_format($row['kredit'], 0, ',', '.'),
-            'balance' => 'Rp ' . number_format($row['balance'], 0, ',', '.'),
+            'debit' => 'Rp ' . \App\Support\Rupiah::angka($row['debit']),
+            'kredit' => 'Rp ' . \App\Support\Rupiah::angka($row['kredit']),
+            'balance' => 'Rp ' . \App\Support\Rupiah::angka($row['balance']),
         ]);
 
         return Pdf::loadView('reports.financial-statement-pdf', [
@@ -253,9 +256,9 @@ class FinancialStatementController extends Controller
                 ['key' => 'balance', 'label' => 'Saldo', 'align' => 'right'],
             ],
             'sections' => [
-                ['label' => 'Saldo Awal: Rp ' . number_format($data['opening_balance'], 0, ',', '.'), 'rows' => $rows, 'subtotal' => [
+                ['label' => 'Saldo Awal: Rp ' . \App\Support\Rupiah::angka($data['opening_balance']), 'rows' => $rows, 'subtotal' => [
                     'keterangan' => 'Saldo Akhir',
-                    'balance' => 'Rp ' . number_format($data['closing_balance'], 0, ',', '.'),
+                    'balance' => 'Rp ' . \App\Support\Rupiah::angka($data['closing_balance']),
                 ]],
             ],
             'generatedAt' => now(),
@@ -289,7 +292,7 @@ class FinancialStatementController extends Controller
             ['key' => 'balance', 'label' => 'Saldo'],
         ];
         $sections = [
-            ['label' => 'Saldo Awal: ' . number_format($data['opening_balance'], 0, ',', '.'), 'rows' => $rows, 'subtotal' => [
+            ['label' => 'Saldo Awal: ' . \App\Support\Rupiah::angka($data['opening_balance']), 'rows' => $rows, 'subtotal' => [
                 'keterangan' => 'Saldo Akhir',
                 'balance' => (float) $data['closing_balance'],
             ]],
@@ -320,7 +323,7 @@ class FinancialStatementController extends Controller
         $mapRows = fn ($rows) => $rows->map(fn ($row) => [
             'kode_akun' => $row['account']->kode_akun,
             'nama_akun' => $row['account']->nama_akun,
-            'jumlah' => 'Rp ' . number_format($row['amount'], 0, ',', '.'),
+            'jumlah' => 'Rp ' . \App\Support\Rupiah::angka($row['amount']),
         ]);
 
         return Pdf::loadView('reports.financial-statement-pdf', [
@@ -333,14 +336,14 @@ class FinancialStatementController extends Controller
             'sections' => [
                 ['label' => 'Pendapatan', 'rows' => $mapRows($data['pendapatan']), 'subtotal' => [
                     'nama_akun' => 'Total Pendapatan',
-                    'jumlah' => 'Rp ' . number_format($data['total_pendapatan'], 0, ',', '.'),
+                    'jumlah' => 'Rp ' . \App\Support\Rupiah::angka($data['total_pendapatan']),
                 ]],
                 ['label' => 'Beban', 'rows' => $mapRows($data['beban']), 'subtotal' => [
                     'nama_akun' => 'Total Beban',
-                    'jumlah' => 'Rp ' . number_format($data['total_beban'], 0, ',', '.'),
+                    'jumlah' => 'Rp ' . \App\Support\Rupiah::angka($data['total_beban']),
                 ]],
             ],
-            'footer' => 'Laba (Rugi) Bersih: Rp ' . number_format($data['laba_bersih'], 0, ',', '.'),
+            'footer' => 'Laba (Rugi) Bersih: Rp ' . \App\Support\Rupiah::angka($data['laba_bersih']),
             'generatedAt' => now(),
         ])->setPaper('a4', 'portrait')->stream('laba-rugi.pdf');
     }
@@ -374,7 +377,7 @@ class FinancialStatementController extends Controller
                 'jumlah' => (float) $data['total_beban'],
             ]],
         ];
-        $footer = 'Laba (Rugi) Bersih: ' . number_format($data['laba_bersih'], 0, ',', '.');
+        $footer = 'Laba (Rugi) Bersih: ' . \App\Support\Rupiah::angka($data['laba_bersih']);
 
         return Excel::download(new FinancialStatementExport($columns, $sections, $footer), 'laba-rugi-' . now()->format('Ymd') . '.xlsx');
     }
@@ -394,7 +397,7 @@ class FinancialStatementController extends Controller
             'INVESTASI' => 'Arus Kas dari Aktivitas Investasi',
             'PENDANAAN' => 'Arus Kas dari Aktivitas Pendanaan',
         ];
-        $uang = fn ($nilai) => $formatted ? 'Rp ' . number_format($nilai, 0, ',', '.') : (float) $nilai;
+        $uang = fn ($nilai) => $formatted ? 'Rp ' . \App\Support\Rupiah::angka($nilai) : (float) $nilai;
 
         return $data['sections']->map(fn ($section) => [
             'label' => $label[$section['kelompok']],
@@ -478,7 +481,7 @@ class FinancialStatementController extends Controller
 
     private function perubahanEkuitasSections(array $data, bool $formatted): array
     {
-        $uang = fn ($nilai) => $formatted ? 'Rp ' . number_format($nilai, 0, ',', '.') : (float) $nilai;
+        $uang = fn ($nilai) => $formatted ? 'Rp ' . \App\Support\Rupiah::angka($nilai) : (float) $nilai;
 
         $sections = [[
             'label' => 'Komponen Ekuitas',
@@ -572,7 +575,7 @@ class FinancialStatementController extends Controller
 
     private function calkSections(array $data, bool $formatted): array
     {
-        $uang = fn ($nilai) => $formatted ? 'Rp ' . number_format($nilai, 0, ',', '.') : (float) $nilai;
+        $uang = fn ($nilai) => $formatted ? 'Rp ' . \App\Support\Rupiah::angka($nilai) : (float) $nilai;
 
         $sections = [];
 
@@ -678,13 +681,13 @@ class FinancialStatementController extends Controller
         $mapRows = fn ($rows) => $rows->map(fn ($row) => [
             'kode_akun' => $row['account']->kode_akun,
             'nama_akun' => $row['account']->nama_akun,
-            'jumlah' => 'Rp ' . number_format($row['amount'], 0, ',', '.'),
+            'jumlah' => 'Rp ' . \App\Support\Rupiah::angka($row['amount']),
         ]);
 
         $ekuitasRows = $mapRows($data['ekuitas'])->push([
             'kode_akun' => '-',
             'nama_akun' => 'Laba Ditahan Berjalan (belum ditutup buku)',
-            'jumlah' => 'Rp ' . number_format($data['laba_ditahan_berjalan'], 0, ',', '.'),
+            'jumlah' => 'Rp ' . \App\Support\Rupiah::angka($data['laba_ditahan_berjalan']),
         ]);
 
         return Pdf::loadView('reports.financial-statement-pdf', [
@@ -697,18 +700,18 @@ class FinancialStatementController extends Controller
             'sections' => [
                 ['label' => 'Aset', 'rows' => $mapRows($data['aset']), 'subtotal' => [
                     'nama_akun' => 'Total Aset',
-                    'jumlah' => 'Rp ' . number_format($data['total_aset'], 0, ',', '.'),
+                    'jumlah' => 'Rp ' . \App\Support\Rupiah::angka($data['total_aset']),
                 ]],
                 ['label' => 'Liabilitas', 'rows' => $mapRows($data['liabilitas']), 'subtotal' => [
                     'nama_akun' => 'Total Liabilitas',
-                    'jumlah' => 'Rp ' . number_format($data['total_liabilitas'], 0, ',', '.'),
+                    'jumlah' => 'Rp ' . \App\Support\Rupiah::angka($data['total_liabilitas']),
                 ]],
                 ['label' => 'Ekuitas', 'rows' => $ekuitasRows, 'subtotal' => [
                     'nama_akun' => 'Total Ekuitas',
-                    'jumlah' => 'Rp ' . number_format($data['total_ekuitas'], 0, ',', '.'),
+                    'jumlah' => 'Rp ' . \App\Support\Rupiah::angka($data['total_ekuitas']),
                 ]],
             ],
-            'footer' => 'Total Liabilitas + Ekuitas: Rp ' . number_format($data['total_liabilitas'] + $data['total_ekuitas'], 0, ',', '.'),
+            'footer' => 'Total Liabilitas + Ekuitas: Rp ' . \App\Support\Rupiah::angka($data['total_liabilitas'] + $data['total_ekuitas']),
             'generatedAt' => now(),
         ])->setPaper('a4', 'portrait')->stream('neraca.pdf');
     }
@@ -751,7 +754,7 @@ class FinancialStatementController extends Controller
                 'jumlah' => (float) $data['total_ekuitas'],
             ]],
         ];
-        $footer = 'Total Liabilitas + Ekuitas: ' . number_format($data['total_liabilitas'] + $data['total_ekuitas'], 0, ',', '.');
+        $footer = 'Total Liabilitas + Ekuitas: ' . \App\Support\Rupiah::angka($data['total_liabilitas'] + $data['total_ekuitas']);
 
         return Excel::download(new FinancialStatementExport($columns, $sections, $footer), 'neraca-' . $asOf->format('Ymd') . '.xlsx');
     }

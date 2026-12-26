@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
+use App\Services\PenjagaDokumen;
 use App\Models\PenerimaanBarang;
 use App\Models\PenerimaanBarangDetail;
 use App\Models\PesananPembelian;
@@ -57,6 +60,10 @@ class PenerimaanBarangController extends Controller
             }
 
             $table = datatables()->of($query)
+                ->whitelist(['id_lpb', 'tanggal', 'no_po', 'no_sj', 'supplier_nama', 'gudang_nama', 'user_nama'])
+                ->orderColumn('gudang_nama', fn ($builder, $arah) => $builder->orderBy(\App\Models\Gudang::select('nama')->whereColumn((new \App\Models\Gudang)->qualifyColumn('id'), $builder->qualifyColumn('gudang_id')), $arah))
+                ->orderColumn('user_nama', fn ($builder, $arah) => $builder->orderBy(\App\Models\User::select('name')->whereColumn((new \App\Models\User)->qualifyColumn('id'), $builder->qualifyColumn('id_user')), $arah))
+                ->orderColumn('supplier_nama', fn ($builder, $arah) => $builder->orderBy(\App\Models\PesananPembelian::join('suppliers', 'suppliers.id', '=', 'wms_pesanan_pembelian.supplier_id')->select('suppliers.nama')->whereColumn('wms_pesanan_pembelian.no_po', 'wms_penerimaan_barang.no_po')->limit(1), $arah))
                 ->filterColumn('supplier_nama', function ($query, $keyword) {
                     $query->whereHas('pembelian.supplier', function ($supplier) use ($keyword) {
                         $supplier->where('nama', 'like', "%{$keyword}%");
@@ -81,13 +88,13 @@ class PenerimaanBarangController extends Controller
                 ->addColumn('jenis_lpb_label', fn($row) =>
                 $row->document_type === 'SERVICE_BAP' ? 'BAP Jasa' : 'LPB Barang')
                 ->addColumn('can_update', function ($row) use ($request) {
-                    return $request->user()->can('update', $row);
+                    return $request->user()->can('update', $row) && $row->bisaDiubah();
                 })
                 ->addColumn('can_delete', function ($row) use ($request) {
-                    return $request->user()->can('delete', $row);
+                    return $request->user()->can('delete', $row) && $row->bisaDiubah();
                 });
 
-            if (!$request->user()->hasAnyRole([User::ROLE_PURCHASING, User::ROLE_ACCOUNTING])) {
+            if (!$this->bolehLihatHarga($request->user())) {
                 $table->editColumn('pembelian', fn($row) => [
                     'no_po' => $row->no_po,
                     'supplier' => ['nama' => $row->pembelian->supplier->nama ?? '-'],
@@ -106,7 +113,7 @@ class PenerimaanBarangController extends Controller
                         'id' => $detail->kategori->id,
                         'katnama' => $detail->kategori->katnama,
                     ] : null,
-                ]));
+                ])->values()->all());
                 $table->editColumn('service_details', fn($row) => $row->serviceDetails->map(fn($detail) => [
                     'id' => $detail->id,
                     'progress_percent' => $detail->progress_percent,
@@ -128,14 +135,14 @@ class PenerimaanBarangController extends Controller
                     'allocations' => $detail->allocations->map(fn($allocation) => [
                         'datapesanan_code' => $allocation->datapesanan_code,
                         'percentage' => $allocation->percentage,
-                    ])->values(),
-                ]));
+                    ])->values()->all(),
+                ])->values()->all());
             }
 
             return $table->make(true);
         }
 
-        $financial = $request->user()->hasAnyRole([User::ROLE_PURCHASING, User::ROLE_ACCOUNTING]);
+        $financial = $this->bolehLihatHarga($request->user());
         return view('penerimaan_barang.index', compact('financial'));
     }
 
@@ -186,7 +193,7 @@ class PenerimaanBarangController extends Controller
         $rows = $query->limit(5000)->get()->map(fn($row) => [
             'id_lpb' => $row->id_lpb,
             'jenis_lpb' => $row->document_type === 'SERVICE_BAP' ? 'BAP Jasa' : 'LPB Barang',
-            'tanggal' => $row->tanggal,
+            'tanggal' => $row->tanggal ? \Carbon\Carbon::parse($row->tanggal)->format('d-m-Y') : '-',
             'no_po' => $row->no_po,
             'supplier_nama' => $row->pembelian->supplier->nama ?? '-',
             'gudang_nama' => $row->gudang->nama ?? '-',
@@ -260,7 +267,7 @@ class PenerimaanBarangController extends Controller
         $rows = $query->limit(5000)->get()->map(fn($row) => [
             'id_lpb' => $row->id_lpb,
             'jenis_lpb' => $row->document_type === 'SERVICE_BAP' ? 'BAP Jasa' : 'LPB Barang',
-            'tanggal' => $row->tanggal,
+            'tanggal' => $row->tanggal ? \Carbon\Carbon::parse($row->tanggal)->format('d-m-Y') : '-',
             'no_po' => $row->no_po,
             'supplier_nama' => $row->pembelian->supplier->nama ?? '-',
             'gudang_nama' => $row->gudang->nama ?? '-',
@@ -287,7 +294,9 @@ class PenerimaanBarangController extends Controller
         $this->authorize('create', PenerimaanBarang::class);
 
         $pos = PesananPembelian::with(['supplier', 'details'])
+            ->denganStatusPo()
             ->where('status', PesananPembelian::OPEN)
+            ->where(fn ($query) => $query->whereNull('document_type')->orWhere('document_type', '!=', 'SERVICE'))
             ->orderBy('no_po', 'desc')
             ->get();
         $kategoris = KategoriBahan::all();
@@ -331,6 +340,7 @@ class PenerimaanBarangController extends Controller
     {
         $validated = $request->validated();
         $po = PesananPembelian::where('no_po', $validated['no_po'])->with('details')->firstOrFail();
+        abort_unless($request->user()->bolehBertindakDiGudang((int) $po->gudang_id, 'receive'), 403, 'Anda tidak punya akses penerimaan di gudang PO ini.');
 
         $overItems = $this->penerimaan->kelebihanPenerimaan($po, $validated['details']);
 
@@ -344,7 +354,9 @@ class PenerimaanBarangController extends Controller
 
         try {
             $lpb = $this->penerimaan->terima($po, $validated, Auth::user());
-        } catch (\RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
 
@@ -375,11 +387,11 @@ class PenerimaanBarangController extends Controller
         if (!$request->expectsJson() && !$request->ajax()) {
             return view('penerimaan_barang.show-page', [
                 'lpb' => $lpbData,
-                'financial' => $request->user()->hasAnyRole([User::ROLE_PURCHASING, User::ROLE_ACCOUNTING]),
+                'financial' => $this->bolehLihatHarga($request->user()),
             ]);
         }
 
-        if (!$request->user()->hasAnyRole([User::ROLE_PURCHASING, User::ROLE_ACCOUNTING])) {
+        if (!$this->bolehLihatHarga($request->user())) {
             $lpbData->details->each->makeHidden(['harga', 'nilai_awal']);
             $lpbData->serviceDetails->each->makeHidden(['amount']);
             $lpbData->unsetRelation('pembelian');
@@ -430,6 +442,7 @@ class PenerimaanBarangController extends Controller
         }
 
         DB::transaction(function () use ($validated, $lpbData, $po) {
+            $this->kunciDraf($lpbData);
             foreach ($lpbData->details as $oldDetail) {
                 Bahan::where('id', $oldDetail->id_bahan)->decrement('stok_onhand', $oldDetail->jumlah_barang_diterima);
 
@@ -506,6 +519,7 @@ class PenerimaanBarangController extends Controller
         $this->authorize('delete', $lpbData);
 
         DB::transaction(function () use ($lpbData) {
+            $this->kunciDraf($lpbData);
             foreach ($lpbData->details as $detail) {
                 Bahan::where('id', $detail->id_bahan)->decrement('stok_onhand', $detail->jumlah_barang_diterima);
 
@@ -554,6 +568,7 @@ class PenerimaanBarangController extends Controller
         $validated = $request->validated();
 
         $detail = DB::transaction(function () use ($validated, $lpbData) {
+            $this->kunciDraf($lpbData);
             $newDetail = PenerimaanBarangDetail::create([
                 'id_lpb'                 => $lpbData->id_lpb,
                 'id_bahan'               => $validated['id_bahan'],
@@ -607,6 +622,7 @@ class PenerimaanBarangController extends Controller
         $validated = $request->validated();
 
         DB::transaction(function () use ($validated, $lpbData, $detail) {
+            $this->kunciDraf($lpbData);
             $oldQty = $detail->jumlah_barang_diterima;
             $newQty = $validated['jumlah_barang_diterima'];
             $diff = $newQty - $oldQty;
@@ -675,6 +691,7 @@ class PenerimaanBarangController extends Controller
             ->firstOrFail();
 
         DB::transaction(function () use ($lpbData, $detail) {
+            $this->kunciDraf($lpbData);
             Bahan::where('id', $detail->id_bahan)->decrement('stok_onhand', $detail->jumlah_barang_diterima);
 
             $poDetail = PesananPembelianDetail::where('no_po', $lpbData->no_po)
@@ -700,6 +717,16 @@ class PenerimaanBarangController extends Controller
             'success' => true,
             'message' => 'Detail penerimaan barang berhasil dihapus.'
         ]);
+    }
+
+    private function bolehLihatHarga(User $user): bool
+    {
+        return $user->hasAnyRole([User::ROLE_SUPER_ADMIN, User::ROLE_PURCHASING, User::ROLE_ACCOUNTING]);
+    }
+
+    private function kunciDraf(PenerimaanBarang $lpb): void
+    {
+        PenjagaDokumen::kunci($lpb, fn(PenerimaanBarang $d) => $d->bisaDiubah(), 'LPB yang sudah diposting tidak bisa diubah atau dihapus. Koreksi lewat pembalikan resmi.');
     }
 
     private function syncJurnalPenerimaanBarang(PenerimaanBarang $lpb): void

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Bahan;
 use App\Models\LayerPersediaan;
 use App\Models\LotPersediaan;
@@ -11,7 +12,6 @@ use App\Models\PesananPembelian;
 use App\Models\PesananPembelianDetail;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class PenerimaanBarangService
 {
@@ -94,13 +94,13 @@ class PenerimaanBarangService
         $sisaTerkunci = (float) $poDetail->jumlah - (float) $poDetail->diterima;
 
         if ($diterima > $sisaTerkunci && !$izinkanKelebihan) {
-            throw new RuntimeException('Jumlah penerimaan berubah atau melebihi sisa PO. Periksa kembali lalu konfirmasi over-receive.');
+            throw new AturanBisnis('Jumlah penerimaan berubah atau melebihi sisa PO. Periksa kembali lalu konfirmasi over-receive.');
         }
 
         $bahan = Bahan::findOrFail($item['id_bahan']);
 
         if ((int) $item['id_kategori'] !== (int) $bahan->tipe_barang) {
-            throw new RuntimeException("Kategori bahan {$bahan->nama} tidak sesuai master.");
+            throw new AturanBisnis("Kategori bahan {$bahan->nama} tidak sesuai master.");
         }
 
         $hargaSatuan = (float) $poDetail->harga;

@@ -44,7 +44,7 @@ class UpdatePesananPembelianDetailRequest extends FormRequest
                     }
                 }
             ],
-            'harga' => 'required|numeric|min:0',
+            'harga' => 'required|numeric|decimal:0,2|min:0',
         ];
     }
 }

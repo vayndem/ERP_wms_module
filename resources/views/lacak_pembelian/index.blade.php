@@ -9,12 +9,12 @@
             </div>
             @if ($lpb)
                 <div class="flex gap-2">
-                    <a href="{{ route('lacak-pembelian.pdf', ['lpb' => $lpb->id_lpb]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                        <i class="fa-solid fa-file-pdf"></i> PDF
-                    </a>
-                    <a href="{{ route('lacak-pembelian.excel', ['lpb' => $lpb->id_lpb]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                        <i class="fa-solid fa-file-excel"></i> Excel
-                    </a>
+                    <div class="wms-ekspor">
+                        <a aria-label="Unduh PDF" href="{{ route('lacak-pembelian.pdf', ['lpb' => $lpb->id_lpb]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                            <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                        <a aria-label="Unduh Excel" href="{{ route('lacak-pembelian.excel', ['lpb' => $lpb->id_lpb]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                            <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                    </div>
                 </div>
             @endif
         </div>
@@ -39,8 +39,15 @@
                 <div class="p-8 text-center text-base-content/50">Pilih satu penerimaan barang untuk melihat sebaran nilainya.</div>
             @else
                 @php
-                    $rupiah = fn ($nilai) => 'Rp ' . number_format($nilai, 0, ',', '.');
+                    $rupiah = fn ($nilai) => \App\Support\Rupiah::tampil($nilai);
                 @endphp
+
+                @if ($data['lpb']->status === \App\Models\PenerimaanBarang::REVERSED)
+                    <div role="status" class="mx-4 mt-4 flex flex-wrap items-center gap-2">
+                        <span class="badge badge-error">Dibalik</span>
+                        <span class="text-sm">Penerimaan {{ $data['lpb']->id_lpb }} sudah dibalik, jadi jumlah dan nilai pembeliannya dihitung 0.</span>
+                    </div>
+                @endif
 
                 <div class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div class="rounded-lg border border-base-300 p-4">
@@ -70,8 +77,8 @@
                     </div>
                 </div>
 
-                <div class="overflow-x-auto p-4">
-                    <table class="table table-sm">
+                <div class="overflow-x-auto p-4 md:max-xl:px-0">
+                    <table class="table table-sm tabel-tumpuk">
                         <thead>
                             <tr>
                                 <th>Bahan</th>
@@ -89,7 +96,7 @@
                         <tbody>
                             @forelse ($data['baris'] as $row)
                                 <tr>
-                                    <td>
+                                    <td data-label="Bahan"><div class="min-w-0">
                                         <div class="font-medium">{{ $row['bahan']?->nama ?? '-' }}</div>
                                         <div class="text-xs text-base-content/50">
                                             {{ $row['kategori']?->katnama ?? '-' }}
@@ -97,16 +104,16 @@
                                                 <span class="badge badge-ghost badge-xs">{{ $sebaran['gudang']?->nama ?? 'Gudang' }}: {{ $rupiah($sebaran['nilai']) }}</span>
                                             @endforeach
                                         </div>
-                                    </td>
-                                    <td class="text-end">{{ number_format($row['jumlah'], 2, ',', '.') }}</td>
-                                    <td class="text-end">{{ $rupiah($row['nilai_masuk']) }}</td>
-                                    <td class="text-end text-success">{{ $rupiah($row['sisa_stok']) }}</td>
-                                    <td class="text-end text-warning">{{ $rupiah($row['beban_npk']) }}</td>
-                                    <td class="text-end text-info">{{ $rupiah($row['terjual']) }}</td>
-                                    <td class="text-end {{ $row['selisih_opname'] != 0 ? 'text-error' : '' }}">{{ $rupiah($row['selisih_opname']) }}</td>
-                                    <td class="text-end">{{ $rupiah($row['retur']) }}</td>
-                                    <td class="text-end {{ abs($row['hilang_transit']) >= 0.01 ? 'text-warning font-semibold' : 'text-base-content/40' }}">{{ $rupiah($row['hilang_transit']) }}</td>
-                                    <td class="text-end {{ abs($row['tidak_terlacak']) >= 0.01 ? 'text-error font-semibold' : 'text-base-content/40' }}">{{ $rupiah($row['tidak_terlacak']) }}</td>
+                                    </div></td>
+                                    <td data-label="Jumlah" class="text-end">{{ number_format($row['jumlah'], 2, ',', '.') }}</td>
+                                    <td data-label="Total Masuk" class="text-end">{{ $rupiah($row['nilai_masuk']) }}</td>
+                                    <td data-label="Masih Stok" class="text-end text-success">{{ $rupiah($row['sisa_stok']) }}</td>
+                                    <td data-label="Jadi Beban" class="text-end text-warning">{{ $rupiah($row['beban_npk']) }}</td>
+                                    <td data-label="Terjual" class="text-end text-info">{{ $rupiah($row['terjual']) }}</td>
+                                    <td data-label="Selisih Opname" class="text-end {{ $row['selisih_opname'] != 0 ? 'text-error' : '' }}">{{ $rupiah($row['selisih_opname']) }}</td>
+                                    <td data-label="Retur" class="text-end">{{ $rupiah($row['retur']) }}</td>
+                                    <td data-label="Hilang di Jalan" class="text-end {{ abs($row['hilang_transit']) >= 0.01 ? 'text-warning font-semibold' : 'text-base-content/40' }}">{{ $rupiah($row['hilang_transit']) }}</td>
+                                    <td data-label="Belum Terlacak" class="text-end {{ abs($row['tidak_terlacak']) >= 0.01 ? 'text-error font-semibold' : 'text-base-content/40' }}">{{ $rupiah($row['tidak_terlacak']) }}</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="9" class="py-3 text-center text-base-content/50">Penerimaan ini tidak memiliki baris barang.</td></tr>
@@ -115,14 +122,14 @@
                         <tfoot>
                             <tr class="bg-base-200/40 font-bold">
                                 <td colspan="2">TOTAL</td>
-                                <td class="text-end">{{ $rupiah($data['total_nilai_masuk']) }}</td>
-                                <td class="text-end">{{ $rupiah($data['total_sisa_stok']) }}</td>
-                                <td class="text-end">{{ $rupiah($data['total_beban_npk']) }}</td>
-                                <td class="text-end">{{ $rupiah($data['total_terjual']) }}</td>
-                                <td class="text-end">{{ $rupiah($data['total_selisih_opname']) }}</td>
-                                <td class="text-end">{{ $rupiah($data['total_retur']) }}</td>
-                                <td class="text-end">{{ $rupiah($data['total_hilang_transit']) }}</td>
-                                <td class="text-end">{{ $rupiah($data['total_tidak_terlacak']) }}</td>
+                                <td data-label="Total Masuk" class="text-end">{{ $rupiah($data['total_nilai_masuk']) }}</td>
+                                <td data-label="Masih Stok" class="text-end">{{ $rupiah($data['total_sisa_stok']) }}</td>
+                                <td data-label="Jadi Beban" class="text-end">{{ $rupiah($data['total_beban_npk']) }}</td>
+                                <td data-label="Terjual" class="text-end">{{ $rupiah($data['total_terjual']) }}</td>
+                                <td data-label="Selisih Opname" class="text-end">{{ $rupiah($data['total_selisih_opname']) }}</td>
+                                <td data-label="Retur" class="text-end">{{ $rupiah($data['total_retur']) }}</td>
+                                <td data-label="Hilang di Jalan" class="text-end">{{ $rupiah($data['total_hilang_transit']) }}</td>
+                                <td data-label="Belum Terlacak" class="text-end">{{ $rupiah($data['total_tidak_terlacak']) }}</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -132,7 +139,12 @@
                     <div class="mx-4 mb-4 alert alert-warning">
                         <i class="fa-solid fa-triangle-exclamation"></i>
                         <span>
-                            {{ $rupiah($data['total_tidak_terlacak']) }} belum terlacak. Nilai ini muncul ketika barang keluar lewat jalur yang tidak menyimpan kaitan ke layer asalnya. Saat ini hanya <strong>perakitan kit</strong> yang begitu: nilai komponen pindah ke layer kit dan tidak lagi terhubung ke pembelian ini. Barang yang hilang dalam perjalanan antar gudang <strong>tidak lagi masuk ke sini</strong> — nilainya berdiri sendiri di kolom Hilang di Jalan.
+                            @if ($data['total_tidak_terlacak'] > 0)
+                                {{ $rupiah($data['total_tidak_terlacak']) }} belum terlacak: nilai masuk lebih besar daripada yang tercatat keluar atau masih tersimpan. Salah satu sebabnya perakitan kit, karena nilai komponen pindah ke layer kit.
+                            @else
+                                Nilai yang tercatat keluar atau tersimpan melebihi nilai masuk sebesar {{ $rupiah(abs($data['total_tidak_terlacak'])) }}. Periksa dokumen pembalikan dan retur untuk penerimaan ini.
+                            @endif
+                            Barang yang hilang dalam perjalanan antar gudang tidak masuk ke sini; nilainya ada di kolom Hilang di Jalan.
                         </span>
                     </div>
                 @endif

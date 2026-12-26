@@ -9,12 +9,12 @@
             </div>
             @if ($account)
                 <div class="flex gap-2">
-                    <a href="{{ route('financial-statements.buku-besar.pdf', ['coa_id' => $account->id, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                        <i class="fa-solid fa-file-pdf"></i> PDF
-                    </a>
-                    <a href="{{ route('financial-statements.buku-besar.excel', ['coa_id' => $account->id, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                        <i class="fa-solid fa-file-excel"></i> Excel
-                    </a>
+                    <div class="wms-ekspor">
+                        <a aria-label="Unduh PDF" href="{{ route('financial-statements.buku-besar.pdf', ['coa_id' => $account->id, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                            <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                        <a aria-label="Unduh Excel" href="{{ route('financial-statements.buku-besar.excel', ['coa_id' => $account->id, 'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                            <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                    </div>
                 </div>
             @endif
         </div>
@@ -63,16 +63,16 @@
                         <tbody>
                             <tr class="bg-base-200/40">
                                 <td colspan="5" class="font-semibold">Saldo Awal</td>
-                                <td class="text-end font-semibold">Rp {{ number_format($data['opening_balance'], 0, ',', '.') }}</td>
+                                <td class="text-end font-semibold"><x-angka :n="$data['opening_balance']" /></td>
                             </tr>
                             @forelse ($data['rows'] as $row)
                                 <tr>
                                     <td>{{ $row['tanggal']->format('d-m-Y') }}</td>
                                     <td class="font-bold text-primary">{{ $row['no_jurnal'] }}</td>
                                     <td>{{ $row['keterangan'] ?: '-' }}</td>
-                                    <td class="text-end">{{ $row['debit'] > 0 ? 'Rp ' . number_format($row['debit'], 0, ',', '.') : '-' }}</td>
-                                    <td class="text-end">{{ $row['kredit'] > 0 ? 'Rp ' . number_format($row['kredit'], 0, ',', '.') : '-' }}</td>
-                                    <td class="text-end">Rp {{ number_format($row['balance'], 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ $row['debit'] > 0 ? \App\Support\Rupiah::tampil($row['debit']) : '-' }}</td>
+                                    <td class="text-end">{{ $row['kredit'] > 0 ? \App\Support\Rupiah::tampil($row['kredit']) : '-' }}</td>
+                                    <td class="text-end"><x-angka :n="$row['balance']" /></td>
                                 </tr>
                             @empty
                                 <tr>
@@ -83,7 +83,7 @@
                         <tfoot>
                             <tr class="font-bold">
                                 <td colspan="5" class="text-end">Saldo Akhir</td>
-                                <td class="text-end">Rp {{ number_format($data['closing_balance'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$data['closing_balance']" /></td>
                             </tr>
                         </tfoot>
                     </table>

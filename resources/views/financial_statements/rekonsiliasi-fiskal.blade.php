@@ -8,12 +8,12 @@
                 <p class="text-base-content/60">Laba komersial menurut pembukuan, dikoreksi menjadi laba fiskal sesuai klasifikasi tiap akun.</p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('financial-statements.rekonsiliasi-fiskal.pdf', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a href="{{ route('financial-statements.rekonsiliasi-fiskal.excel', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-ekspor">
+                    <a aria-label="Unduh PDF" href="{{ route('financial-statements.rekonsiliasi-fiskal.pdf', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                        <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                    <a aria-label="Unduh Excel" href="{{ route('financial-statements.rekonsiliasi-fiskal.excel', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                        <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                </div>
             </div>
         </div>
 
@@ -36,7 +36,7 @@
                 <div class="mb-4 flex items-center justify-between rounded-lg bg-base-200 p-4">
                     <span class="font-bold">Laba (Rugi) Komersial Sebelum Pajak</span>
                     <span class="text-lg font-bold {{ $data['laba_komersial'] < 0 ? 'text-error' : '' }}">
-                        Rp {{ number_format($data['laba_komersial'], 0, ',', '.') }}
+                        <x-angka :n="$data['laba_komersial']" />
                     </span>
                 </div>
 
@@ -49,14 +49,14 @@
                                     <tr>
                                         <td class="w-24 font-bold">{{ $row['kode_akun'] }}</td>
                                         <td>{{ $row['nama_akun'] }}</td>
-                                        <td class="text-end">Rp {{ number_format($row['koreksi'], 0, ',', '.') }}</td>
+                                        <td class="text-end"><x-angka :n="$row['koreksi']" /></td>
                                     </tr>
                                 @empty
                                     <tr><td colspan="3" class="py-3 text-center text-base-content/50">Tidak ada koreksi.</td></tr>
                                 @endforelse
                                 <tr class="bg-base-200/40 font-bold">
                                     <td colspan="2" class="text-end">Subtotal</td>
-                                    <td class="text-end">Rp {{ number_format($data[$totalKunci], 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$data[$totalKunci]" /></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -77,12 +77,12 @@
                                             <span class="badge badge-warning badge-sm">belum ada dasar fiskal</span>
                                         @endif
                                     </td>
-                                    <td class="text-end">Rp {{ number_format($row['jumlah'], 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$row['jumlah']" /></td>
                                     <td class="text-end">
-                                        {{ $row['nilai_fiskal'] === null ? '-' : 'Rp ' . number_format($row['nilai_fiskal'], 0, ',', '.') }}
+                                        {{ $row['nilai_fiskal'] === null ? '-' : \App\Support\Rupiah::tampil($row['nilai_fiskal']) }}
                                     </td>
                                     <td class="text-end {{ $row['koreksi'] < 0 ? 'text-error' : '' }}">
-                                        Rp {{ number_format($row['koreksi'], 0, ',', '.') }}
+                                        <x-angka :n="$row['koreksi']" />
                                     </td>
                                 </tr>
                             @empty
@@ -91,7 +91,7 @@
                             <tr class="bg-base-200/40 font-bold">
                                 <td colspan="4" class="text-end">Total Koreksi Beda Waktu</td>
                                 <td class="text-end {{ $data['total_koreksi_beda_waktu'] < 0 ? 'text-error' : '' }}">
-                                    Rp {{ number_format($data['total_koreksi_beda_waktu'], 0, ',', '.') }}
+                                    <x-angka :n="$data['total_koreksi_beda_waktu']" />
                                 </td>
                             </tr>
                         </tbody>
@@ -107,7 +107,7 @@
                 <div class="flex items-center justify-between rounded-lg bg-primary/10 p-4">
                     <span class="font-bold">Laba (Rugi) Fiskal</span>
                     <span class="text-xl font-bold {{ $data['laba_fiskal'] < 0 ? 'text-error' : 'text-primary' }}">
-                        Rp {{ number_format($data['laba_fiskal'], 0, ',', '.') }}
+                        <x-angka :n="$data['laba_fiskal']" />
                     </span>
                 </div>
             </div>

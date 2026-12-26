@@ -2,12 +2,13 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
+use App\Exceptions\DokumenTerkunci;
 use App\Models\Gudang;
 use App\Models\LayerPersediaan;
 use App\Models\PemeriksaanConsider;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class PemeriksaanConsiderService
 {
@@ -17,15 +18,15 @@ class PemeriksaanConsiderService
     {
         return DB::transaction(function () use ($pemeriksaan) {
             $pemeriksaan = PemeriksaanConsider::with('details')->lockForUpdate()->findOrFail($pemeriksaan->id);
-            if ($pemeriksaan->status !== PemeriksaanConsider::DRAFT) throw new RuntimeException('Pemeriksaan sudah dikonfirmasi.');
+            DokumenTerkunci::jika($pemeriksaan->status !== PemeriksaanConsider::DRAFT, 'Pemeriksaan sudah dikonfirmasi.');
             $consider = Gudang::lockForUpdate()->findOrFail($pemeriksaan->gudang_consider_id);
             $baik = Gudang::lockForUpdate()->findOrFail($pemeriksaan->gudang_baik_id);
             $rusak = Gudang::lockForUpdate()->findOrFail($pemeriksaan->gudang_rusak_id);
-            if ($consider->jenis !== Gudang::CONSIDER || $baik->jenis !== Gudang::NORMAL || $rusak->jenis !== Gudang::RUSAK) throw new RuntimeException('Jenis gudang pemeriksaan Consider tidak valid.');
-            if (!$consider->aktif || !$baik->aktif || !$rusak->aktif) throw new RuntimeException('Seluruh gudang pemeriksaan Consider harus aktif.');
+            if ($consider->jenis !== Gudang::CONSIDER || $baik->jenis !== Gudang::NORMAL || $rusak->jenis !== Gudang::RUSAK) throw new AturanBisnis('Jenis gudang pemeriksaan Consider tidak valid.');
+            if (!$consider->aktif || !$baik->aktif || !$rusak->aktif) throw new AturanBisnis('Seluruh gudang pemeriksaan Consider harus aktif.');
 
             foreach ($pemeriksaan->details as $detail) {
-                if (abs(((float)$detail->jumlah_baik + (float)$detail->jumlah_rusak) - (float)$detail->jumlah_diperiksa) > 0.000001) throw new RuntimeException('Jumlah baik dan rusak harus sama dengan jumlah diperiksa.');
+                if (abs(((float)$detail->jumlah_baik + (float)$detail->jumlah_rusak) - (float)$detail->jumlah_diperiksa) > 0.000001) throw new AturanBisnis('Jumlah baik dan rusak harus sama dengan jumlah diperiksa.');
                 $this->stok->saldo($consider->id, $detail->bahan_id);
                 $allocations = $this->stok->ambilLayer($consider->id, $detail->bahan_id, (float)$detail->jumlah_diperiksa, $pemeriksaan->tanggal, ['AVAILABLE', 'QC_HOLD']);
                 $total = collect($allocations)->sum(fn($a) => $a['jumlah'] * $a['harga']);

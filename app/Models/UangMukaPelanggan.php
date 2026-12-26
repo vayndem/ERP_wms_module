@@ -10,16 +10,18 @@ class UangMukaPelanggan extends Model
 {
     public const AKTIF = 'AKTIF';
     public const TERPAKAI = 'TERPAKAI';
+    public const ASAL_RETUR = 'RETUR';
 
     protected $table = 'wms_uang_muka_pelanggan';
 
     protected $fillable = [
         'nomor', 'tanggal', 'pelanggan_id', 'penerimaan_pembayaran_id',
         'jumlah', 'sisa', 'status', 'keterangan', 'dibuat_oleh',
+        'asal', 'retur_penjualan_id',
     ];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'jumlah' => 'decimal:2',
         'sisa' => 'decimal:2',
     ];

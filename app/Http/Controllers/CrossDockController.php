@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\StoreCrossDockRequest;
 use App\Models\CrossDock;
 use App\Models\Gudang;
 use App\Services\CrossDockService;
 use Illuminate\Http\Request;
-use RuntimeException;
 
 class CrossDockController extends Controller
 {
@@ -43,7 +44,9 @@ class CrossDockController extends Controller
     {
         try {
             $crossDock = $this->crossDock->tandai($request->validated(), $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['cross_dock' => $e->getMessage()]);
         }
 
@@ -56,7 +59,9 @@ class CrossDockController extends Controller
 
         try {
             $this->crossDock->batalkan($crossDock);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['cross_dock' => $e->getMessage()]);
         }
 

@@ -17,6 +17,7 @@ class AccountingPeriodLockController extends Controller
 
         if ($request->ajax()) {
             return datatables()->of(AccountingPeriodLock::query()->latest('period_end'))
+                ->whitelist(['period_start', 'period_end', 'reason'])
                 ->addColumn('can_unlock', fn ($row) => $request->user()->can('unlock', $row))
                 ->make(true);
         }

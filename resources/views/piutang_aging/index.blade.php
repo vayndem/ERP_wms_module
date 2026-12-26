@@ -11,12 +11,12 @@
                 </p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('piutang-aging.pdf', request()->query()) }}" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a href="{{ route('piutang-aging.excel', request()->query()) }}" class="btn btn-outline btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-ekspor">
+                    <a aria-label="Unduh PDF" href="{{ route('piutang-aging.pdf', request()->query()) }}" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                    <a aria-label="Unduh Excel" href="{{ route('piutang-aging.excel', request()->query()) }}" class="btn btn-outline btn-sm">
+                        <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                </div>
             </div>
         </div>
 
@@ -46,7 +46,7 @@
                 <div class="card border border-base-300 bg-base-100 p-4 shadow-sm">
                     <div class="text-xs uppercase text-base-content/60">{{ $nama }}</div>
                     <div class="mt-1 text-lg font-bold {{ $nama !== \App\Services\PiutangAgingService::BELUM_JATUH_TEMPO && $laporan['total'][$nama] > 0 ? 'text-error' : '' }}">
-                        Rp {{ number_format($laporan['total'][$nama], 0, ',', '.') }}
+                        <x-angka :n="$laporan['total'][$nama]" />
                     </div>
                 </div>
             @endforeach
@@ -59,9 +59,9 @@
             <div class="alert {{ abs($selisih) > 0.005 ? 'alert-error' : 'alert-success' }} mb-4">
                 <i class="fa-solid {{ abs($selisih) > 0.005 ? 'fa-triangle-exclamation' : 'fa-circle-check' }}"></i>
                 <span>
-                    Subledger Rp {{ number_format($laporan['tie_out']['subledger'], 0, ',', '.') }}
-                    vs saldo buku besar Piutang Usaha Rp {{ number_format($laporan['tie_out']['saldo_gl'], 0, ',', '.') }}
-                    &mdash; selisih Rp {{ number_format($selisih, 0, ',', '.') }}.
+                    Subledger <x-angka :n="$laporan['tie_out']['subledger']" />
+                    vs saldo buku besar Piutang Usaha <x-angka :n="$laporan['tie_out']['saldo_gl']" />
+                    &mdash; selisih <x-angka :n="$selisih" />.
                 </span>
             </div>
         @else
@@ -93,9 +93,9 @@
                                 <td class="font-medium">{{ $baris['pelanggan'] }}</td>
                                 <td class="text-end">{{ $baris['jumlah_faktur'] }}</td>
                                 @foreach ($ember as $nama)
-                                    <td class="text-end">{{ number_format($baris['ember'][$nama], 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$baris['ember'][$nama]" :rp="false" /></td>
                                 @endforeach
-                                <td class="text-end font-semibold">{{ number_format($baris['total'], 0, ',', '.') }}</td>
+                                <td class="text-end font-semibold"><x-angka :n="$baris['total']" :rp="false" /></td>
                             </tr>
                         @empty
                             <tr>
@@ -111,9 +111,9 @@
                                 <td>Total</td>
                                 <td class="text-end">{{ $laporan['baris']->count() }}</td>
                                 @foreach ($ember as $nama)
-                                    <td class="text-end">{{ number_format($laporan['total'][$nama], 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$laporan['total'][$nama]" :rp="false" /></td>
                                 @endforeach
-                                <td class="text-end">{{ number_format($laporan['total_piutang'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$laporan['total_piutang']" :rp="false" /></td>
                             </tr>
                         </tfoot>
                     @endif
@@ -156,9 +156,9 @@
                                         {{ $baris['ember'] }}
                                     </span>
                                 </td>
-                                <td class="text-end">{{ number_format($baris['tagihan'], 0, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format($baris['dibayar'], 0, ',', '.') }}</td>
-                                <td class="text-end font-semibold">{{ number_format($baris['sisa'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$baris['tagihan']" :rp="false" /></td>
+                                <td class="text-end"><x-angka :n="$baris['dibayar']" :rp="false" /></td>
+                                <td class="text-end font-semibold"><x-angka :n="$baris['sisa']" :rp="false" /></td>
                             </tr>
                         @empty
                             <tr>

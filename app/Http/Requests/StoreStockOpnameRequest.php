@@ -16,7 +16,7 @@ class StoreStockOpnameRequest extends FormRequest
     {
         return [
             'warehouse_id' => 'required|integer|exists:gudangs,id',
-            'cutoff_at' => 'required|date',
+            'cutoff_at' => 'required|date|after_or_equal:2000-01-01|before:2100-01-01',
             'notes' => 'nullable|string|max:2000',
             'items' => 'required|array|min:1',
             'items.*.bahan_id' => 'required|integer|distinct|exists:bahans,id',

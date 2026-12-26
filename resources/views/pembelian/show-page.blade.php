@@ -44,7 +44,7 @@
                 <p class="text-sm text-base-content/50">{{ $pembelian->details->count() }} item</p>
             </div>
             <div class="overflow-x-auto">
-                <table class="table">
+                <table class="table tabel-tumpuk">
                     <thead>
                         <tr>
                             <th>Barang</th>
@@ -62,15 +62,15 @@
                                 $received = (float) $detail->diterima;
                             @endphp
                             <tr>
-                                <td>
-                                    <p class="font-semibold">{{ $detail->bahan->nama ?? '-' }}</p>
+                                <td data-label="Barang">
+                                    <p class="min-w-0 font-semibold">{{ $detail->bahan->nama ?? '-' }}</p>
                                     <p class="text-sm text-base-content/50">{{ $detail->bahan->satuan ?? '' }}</p>
                                 </td>
-                                <td class="text-end">{{ number_format($ordered, 2, ',', '.') }}</td>
-                                <td class="text-end font-semibold text-success">{{ number_format($received, 2, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format(max(0, $ordered - $received), 2, ',', '.') }}</td>
-                                <td class="text-end">Rp {{ number_format((float) $detail->harga, 0, ',', '.') }}</td>
-                                <td class="text-end font-semibold">Rp {{ number_format((float) ($detail->exclude ?? $ordered * $detail->harga), 0, ',', '.') }}</td>
+                                <td data-label="Dipesan" class="text-end">{{ number_format($ordered, 2, ',', '.') }}</td>
+                                <td data-label="Diterima" class="text-end font-semibold text-success">{{ number_format($received, 2, ',', '.') }}</td>
+                                <td data-label="Sisa" class="text-end">{{ number_format(max(0, $ordered - $received), 2, ',', '.') }}</td>
+                                <td data-label="Harga" class="text-end"><x-angka :n="(float) $detail->harga" /></td>
+                                <td data-label="Subtotal" class="text-end font-semibold"><x-angka :n="(float) ($detail->exclude ?? $ordered * $detail->harga)" /></td>
                             </tr>
                         @empty
                             <tr>
@@ -78,14 +78,15 @@
                             </tr>
                         @endforelse
                     </tbody>
-                    <tfoot>
-                        <tr>
-                            <th colspan="5" class="text-end">Grand Total</th>
-                            <th class="text-end text-primary">Rp {{ number_format((float) $pembelian->grand_total, 0, ',', '.') }}</th>
-                        </tr>
-                    </tfoot>
                 </table>
             </div>
+            @include('partials.rincian-total', ['baris' => [
+                ['label' => 'Subtotal', 'nilai' => $pembelian->total_exclude, 'tetap' => true],
+                ['label' => 'PPN', 'nilai' => $pembelian->total_ppn],
+                ['label' => 'Diskon', 'nilai' => $pembelian->diskon, 'kurang' => true],
+                ['label' => $pembelian->input_label, 'nilai' => $pembelian->ongkir],
+                ['label' => 'Grand Total', 'nilai' => $pembelian->grand_total, 'jumlah' => true, 'tetap' => true],
+            ]])
             <div class="flex justify-end gap-2 border-t border-base-300 p-4">
                 <a href="{{ route('pembelian.index') }}" class="btn btn-ghost border border-base-300">Kembali</a>
                 <form method="POST" action="{{ route('pembelian.cetak', $pembelian->no_po) }}" target="_blank">

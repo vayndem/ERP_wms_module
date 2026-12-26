@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('content')
     <div class="content-page">
-        <div class="mb-4 flex items-center justify-between">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h3 class="text-2xl font-bold">Penerimaan Jasa</h3>
                 <p class="text-base-content/60">Penerimaan jasa menandai pekerjaan dimulai; invoice menandai pekerjaan selesai.</p>
@@ -16,8 +16,10 @@
                             <option value="{{ $size }}" @selected((string) request('per_page', 10) === (string) $size)>{{ $size === 'all' ? 'Semua' : $size }} data</option>
                         @endforeach
                     </select>
-                    <a class="btn btn-error" href="{{ route('penerimaan-jasa.report.pdf', request()->query()) }}"><i class="fa-solid fa-file-pdf"></i> PDF</a>
-                    <a class="btn btn-success" href="{{ route('penerimaan-jasa.report.excel', request()->query()) }}"><i class="fa-solid fa-file-excel"></i> Excel</a>
+                    <div class="wms-ekspor">
+                        <a aria-label="Unduh PDF" class="btn btn-error" href="{{ route('penerimaan-jasa.report.pdf', request()->query()) }}"><i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                        <a aria-label="Unduh Excel" class="btn btn-success" href="{{ route('penerimaan-jasa.report.excel', request()->query()) }}"><i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                    </div>
                     <input name="q" value="{{ request('q') }}" onchange="this.form.submit()" class="input input-bordered max-w-xs" placeholder="Cari nomor penerimaan jasa...">
                 </form>
             </div>
@@ -45,7 +47,7 @@
                                         {{ $bap->status === \App\Models\PenerimaanBarang::CANCELLED ? 'Dibatalkan' : ($bap->invoiceReceipts->isNotEmpty() ? 'Selesai / Sudah Invoice' : 'Sedang Dikerjakan') }}
                                     </span>
                                 </td>
-                                <td class="text-end"><a class="btn btn-outline btn-primary btn-sm" href="{{ route('penerimaan-jasa.show', $bap) }}">Detail</a></td>
+                                <td class="text-end"><a class="btn btn-outline btn-primary btn-sm wms-ikon" href="{{ route('penerimaan-jasa.show', $bap) }}" data-tip="Detail" aria-label="Detail"><i class="ri-eye-line" aria-hidden="true"></i></a></td>
                             </tr>
                         @empty
                             <tr><td colspan="6" class="text-center text-base-content/50">Belum ada penerimaan jasa.</td></tr>

@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class LokasiGudang extends Model
 {
@@ -58,7 +58,7 @@ class LokasiGudang extends Model
             $terisi = $this->terisi();
             $kapasitas = (float) $this->capacity;
             if ($terisi + $masuk > $kapasitas + .000001) {
-                throw new RuntimeException(
+                throw new AturanBisnis(
                     "Kapasitas lokasi {$this->code} tidak cukup: terisi {$angka($terisi)} dari {$angka($kapasitas)}, masuk {$angka($masuk)}."
                 );
             }
@@ -75,7 +75,7 @@ class LokasiGudang extends Model
         $volumeMasuk = $masuk * $volumeSatuan;
 
         if ($volumeTerisi + $volumeMasuk > $kapasitasVolume + .01) {
-            throw new RuntimeException(
+            throw new AturanBisnis(
                 "Volume lokasi {$this->code} tidak cukup: terisi {$angka($volumeTerisi)} cm3 dari {$angka($kapasitasVolume)} cm3, masuk {$angka($volumeMasuk)} cm3."
             );
         }
@@ -84,7 +84,7 @@ class LokasiGudang extends Model
     public function assertMilikGudang(int $gudangId): void
     {
         if ((int) $this->gudang_id !== $gudangId || !$this->active) {
-            throw new RuntimeException("Lokasi {$this->code} tidak valid atau tidak aktif untuk gudang ini.");
+            throw new AturanBisnis("Lokasi {$this->code} tidak valid atau tidak aktif untuk gudang ini.");
         }
     }
 }

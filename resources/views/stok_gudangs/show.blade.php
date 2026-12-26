@@ -2,7 +2,7 @@
 @section('content')
     <div class="content-page">
         <h3 class="text-2xl font-bold">Kartu Stok: {{ $stok->bahan->nama }}</h3>
-        <p class="mb-4 text-base-content/60">{{ $stok->gudang->nama }} · Saldo {{ number_format($stok->stok_tersedia, 6, ',', '.') }}</p>
+        <p class="mb-4 text-base-content/60">{{ $stok->gudang->nama }} · Saldo <x-angka :n="$stok->stok_tersedia" :desimal="6" /></p>
         <div class="card border border-base-300 bg-base-100 shadow-sm">
             <div class="overflow-x-auto">
                 <table class="table">
@@ -23,9 +23,9 @@
                                 <td>{{ $m->tanggal }}</td>
                                 <td class="font-semibold">{{ $m->nomor_mutasi }}</td>
                                 <td>{{ $m->jenis_mutasi }}</td>
-                                <td class="text-end">{{ $m->jumlah_masuk }}</td>
-                                <td class="text-end">{{ $m->jumlah_keluar }}</td>
-                                <td class="text-end">{{ $m->saldo_setelah }}</td>
+                                <td class="text-end"><x-angka :n="$m->jumlah_masuk" :desimal="6" /></td>
+                                <td class="text-end"><x-angka :n="$m->jumlah_keluar" :desimal="6" /></td>
+                                <td class="text-end"><x-angka :n="$m->saldo_setelah" :desimal="6" /></td>
                                 <td>{{ $m->user->name ?? '-' }}</td>
                             </tr>
                         @endforeach

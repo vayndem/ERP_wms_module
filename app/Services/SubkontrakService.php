@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\DetailTransferGudang;
 use App\Models\Gudang;
 use App\Models\PengirimanSubkontrak;
@@ -10,7 +11,6 @@ use App\Models\TransferGudang;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class SubkontrakService
 {
@@ -26,7 +26,7 @@ class SubkontrakService
         $gudang = Gudang::where('kode', self::KODE_GUDANG)->where('aktif', true)->first();
 
         if (!$gudang) {
-            throw new RuntimeException('Gudang Subkontrak belum tersedia atau sudah dinonaktifkan.');
+            throw new AturanBisnis('Gudang Subkontrak belum tersedia atau sudah dinonaktifkan.');
         }
 
         return $gudang;
@@ -39,11 +39,11 @@ class SubkontrakService
             $tujuan = $this->gudangSubkontrak();
 
             if ((int) $asal->id === (int) $tujuan->id) {
-                throw new RuntimeException('Gudang asal tidak boleh Gudang Subkontrak itu sendiri.');
+                throw new AturanBisnis('Gudang asal tidak boleh Gudang Subkontrak itu sendiri.');
             }
 
             if (!$user->canAccessGudang((int) $asal->id, 'transfer')) {
-                throw new RuntimeException('Anda tidak punya akses transfer pada gudang asal ini.');
+                throw new AturanBisnis('Anda tidak punya akses transfer pada gudang asal ini.');
             }
 
             $baris = collect($data['details'])
@@ -52,11 +52,11 @@ class SubkontrakService
                 ->values();
 
             if ($baris->isEmpty()) {
-                throw new RuntimeException('Pengiriman subkontrak harus memuat minimal satu baris bahan.');
+                throw new AturanBisnis('Pengiriman subkontrak harus memuat minimal satu baris bahan.');
             }
 
             if ($baris->pluck('bahan_id')->duplicates()->isNotEmpty()) {
-                throw new RuntimeException('Satu bahan hanya boleh muncul sekali dalam satu pengiriman subkontrak.');
+                throw new AturanBisnis('Satu bahan hanya boleh muncul sekali dalam satu pengiriman subkontrak.');
             }
 
             $pengiriman = PengirimanSubkontrak::create([
@@ -101,14 +101,14 @@ class SubkontrakService
             $pengiriman = PengirimanSubkontrak::with('details')->lockForUpdate()->findOrFail($pengiriman->id);
 
             if (!$pengiriman->masihDiVendor()) {
-                throw new RuntimeException('Pengiriman subkontrak ini sudah ditutup.');
+                throw new AturanBisnis('Pengiriman subkontrak ini sudah ditutup.');
             }
 
             $asal = $pengiriman->gudangSubkontrak;
             $tujuan = $pengiriman->gudangAsal;
 
             if (!$user->canAccessGudang((int) $tujuan->id, 'transfer')) {
-                throw new RuntimeException('Anda tidak punya akses transfer pada gudang penerima.');
+                throw new AturanBisnis('Anda tidak punya akses transfer pada gudang penerima.');
             }
 
             $baris = collect();
@@ -121,14 +121,14 @@ class SubkontrakService
                 }
 
                 if ($jumlah > $detail->sisaDiVendor() + 0.000001) {
-                    throw new RuntimeException("Jumlah kembali {$detail->bahan?->nama} melebihi yang masih ada di vendor.");
+                    throw new AturanBisnis("Jumlah kembali {$detail->bahan?->nama} melebihi yang masih ada di vendor.");
                 }
 
                 $baris->push(['bahan_id' => (int) $detail->bahan_id, 'jumlah' => $jumlah, 'detail' => $detail]);
             }
 
             if ($baris->isEmpty()) {
-                throw new RuntimeException('Tidak ada barang yang ditandai kembali.');
+                throw new AturanBisnis('Tidak ada barang yang ditandai kembali.');
             }
 
             $this->jalankanTransfer(

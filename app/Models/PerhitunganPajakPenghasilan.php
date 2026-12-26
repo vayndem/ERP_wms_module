@@ -8,7 +8,7 @@ class PerhitunganPajakPenghasilan extends Model
 {
     protected $table = 'wms_perhitungan_pajak_penghasilan';
     protected $guarded = ['id'];
-    protected $casts = ['period_start' => 'date', 'period_end' => 'date'];
+    protected $casts = ['period_start' => 'date:Y-m-d', 'period_end' => 'date:Y-m-d'];
 
     public function jurnal()
     {

@@ -31,13 +31,13 @@
                             <tr>
                                 <td>{{ $r->gudang->nama }}</td>
                                 <td class="font-semibold">{{ $r->bahan->nama }}</td>
-                                <td class="text-end">{{ number_format($r->stok_tersedia, 6, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format($r->stok_direservasi, 6, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format($r->stok_bebas, 6, ',', '.') }}</td>
-                                <td class="text-end">{{ number_format($r->stok_dipesan, 6, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$r->stok_tersedia" :desimal="6" /></td>
+                                <td class="text-end"><x-angka :n="$r->stok_direservasi" :desimal="6" /></td>
+                                <td class="text-end"><x-angka :n="$r->stok_bebas" :desimal="6" /></td>
+                                <td class="text-end"><x-angka :n="$r->stok_dipesan" :desimal="6" /></td>
                                 <td>
                                     @can('view', $r)
-                                        <a href="{{ route('stok-gudangs.show', $r) }}" class="btn btn-outline btn-primary btn-sm">Kartu</a>
+                                        <a href="{{ route('stok-gudangs.show', $r) }}" class="btn btn-outline btn-primary btn-sm wms-ikon" data-tip="Kartu" aria-label="Kartu"><i class="ri-file-list-3-line" aria-hidden="true"></i></a>
                                     @endcan
                                 </td>
                             </tr>

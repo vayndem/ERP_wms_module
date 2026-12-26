@@ -51,7 +51,7 @@
                                 </div>
                                 <div class="lg:col-span-4">
                                     <label class="label"><span class="label-text font-semibold">Jumlah Minta <span class="text-error">*</span></span></label>
-                                    <input type="number" step="any" min="0.01" x-model="item.jumlah_minta"
+                                    <input type="number" data-money-input data-quantity data-decimals="6" step="any" min="0.01" x-model="item.jumlah_minta"
                                         class="input input-bordered w-full" placeholder="0" required>
                                 </div>
                             </div>
@@ -81,7 +81,7 @@
                                 </div>
                                 <div>
                                     <label class="label"><span class="label-text font-semibold text-xs">Isi/Utama</span></label>
-                                    <input type="number" step="any" x-model="item.berat_kecil" class="input input-bordered w-full"
+                                    <input type="number" data-money-input data-quantity data-decimals="6" step="any" x-model="item.berat_kecil" class="input input-bordered w-full"
                                         title="Jumlah satuan kecil dalam 1 satuan utama">
                                 </div>
                                 <div>
@@ -131,9 +131,7 @@
                                         <td class="font-semibold" x-text="bahan.nama"></td>
                                         <td x-text="bahan.satuan || '-'"></td>
                                         <td class="text-center">
-                                            <button type="button" class="btn btn-success btn-xs" @click="pickBahan(bahan)">
-                                                <i class="fa-solid fa-check"></i> Pilih
-                                            </button>
+                                            <button type="button" class="btn btn-success btn-xs wms-ikon" @click="pickBahan(bahan)" data-tip="Pilih" aria-label="Pilih"><i class="ri-add-circle-line" aria-hidden="true"></i></button>
                                         </td>
                                     </tr>
                                 </template>

@@ -39,4 +39,9 @@ class PusatKerjaPolicy
     {
         return $this->pengelola($user);
     }
+
+    public function aturTarif(User $user, ?PusatKerja $pusatKerja = null): bool
+    {
+        return $user->isAccounting();
+    }
 }

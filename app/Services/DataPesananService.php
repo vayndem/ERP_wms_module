@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\DataPesanan;
 use App\Models\DataPesananBiaya;
 use App\Models\PemakaianBarang;
 use App\Models\PesananPenjualanDetail;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class DataPesananService
 {
@@ -23,13 +23,13 @@ class DataPesananService
             $pesanan = $detailPesanan->pesanan;
 
             if (!$pesanan) {
-                throw new RuntimeException('Baris pesanan penjualan tidak memiliki header.');
+                throw new AturanBisnis('Baris pesanan penjualan tidak memiliki header.');
             }
 
             $jumlah = round((float) $data['jumlah_rencana'], 6);
 
             if ($jumlah <= 0) {
-                throw new RuntimeException('Jumlah rencana produksi harus lebih besar dari nol.');
+                throw new AturanBisnis('Jumlah rencana produksi harus lebih besar dari nol.');
             }
 
             return DataPesanan::create([
@@ -50,7 +50,7 @@ class DataPesananService
     public function rilis(DataPesanan $pesanan): DataPesanan
     {
         if ($pesanan->status !== DataPesanan::DRAFT) {
-            throw new RuntimeException('Hanya perintah kerja draft yang dapat dirilis.');
+            throw new AturanBisnis('Hanya perintah kerja draft yang dapat dirilis.');
         }
 
         $pesanan->update(['status' => DataPesanan::DIRILIS]);
@@ -67,7 +67,7 @@ class DataPesananService
         }
 
         if (!$pesanan->menerimaBiaya()) {
-            throw new RuntimeException(
+            throw new AturanBisnis(
                 "Perintah kerja {$pesanan->nomor} sudah dilaporkan selesai dan tidak dapat menerima biaya baru. Buat perintah kerja baru untuk biaya susulan."
             );
         }
@@ -81,7 +81,7 @@ class DataPesananService
     public function hapusBiaya(DataPesanan $pesanan, string $sumber, int $referensiId): void
     {
         if ($pesanan->sudahSelesai()) {
-            throw new RuntimeException(
+            throw new AturanBisnis(
                 "Biaya perintah kerja {$pesanan->nomor} tidak dapat ditarik setelah dilaporkan selesai."
             );
         }
@@ -98,19 +98,19 @@ class DataPesananService
             $pesanan = DataPesanan::lockForUpdate()->findOrFail($pesanan->id);
 
             if ($pesanan->status !== DataPesanan::DIRILIS) {
-                throw new RuntimeException('Hanya perintah kerja yang sudah dirilis yang dapat dilaporkan selesai.');
+                throw new AturanBisnis('Hanya perintah kerja yang sudah dirilis yang dapat dilaporkan selesai.');
             }
 
             $jumlahSelesai = round($jumlahSelesai, 6);
 
             if ($jumlahSelesai <= 0) {
-                throw new RuntimeException('Jumlah selesai harus lebih besar dari nol.');
+                throw new AturanBisnis('Jumlah selesai harus lebih besar dari nol.');
             }
 
             $biaya = $pesanan->totalBiaya();
 
             if ($biaya <= 0) {
-                throw new RuntimeException('Perintah kerja belum menyerap biaya apa pun, jadi belum dapat dilaporkan selesai.');
+                throw new AturanBisnis('Perintah kerja belum menyerap biaya apa pun, jadi belum dapat dilaporkan selesai.');
             }
 
             $pesanan->update([
@@ -130,7 +130,7 @@ class DataPesananService
         $pesanan = DataPesanan::lockForUpdate()->findOrFail($pesanan->id);
 
         if (!$pesanan->sudahSelesai()) {
-            throw new RuntimeException(
+            throw new AturanBisnis(
                 "Perintah kerja {$pesanan->nomor} belum dilaporkan selesai, jadi belum ada harga pokok yang bisa dilepas."
             );
         }
@@ -138,7 +138,7 @@ class DataPesananService
         $jumlah = round($jumlah, 6);
 
         if ($jumlah > $pesanan->jumlahBelumTerkirim() + 0.000001) {
-            throw new RuntimeException(
+            throw new AturanBisnis(
                 "Jumlah kirim melebihi hasil produksi perintah kerja {$pesanan->nomor} yang belum terkirim."
             );
         }
@@ -179,11 +179,11 @@ class DataPesananService
             $pesanan = DataPesanan::lockForUpdate()->findOrFail($pesanan->id);
 
             if ($pesanan->status === DataPesanan::DIBATALKAN) {
-                throw new RuntimeException('Perintah kerja ini sudah dibatalkan.');
+                throw new AturanBisnis('Perintah kerja ini sudah dibatalkan.');
             }
 
             if ($pesanan->sudahSelesai()) {
-                throw new RuntimeException('Perintah kerja yang sudah selesai tidak dapat dibatalkan.');
+                throw new AturanBisnis('Perintah kerja yang sudah selesai tidak dapat dibatalkan.');
             }
 
             $wip = $pesanan->totalBiaya();

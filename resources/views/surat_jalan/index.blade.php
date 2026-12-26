@@ -22,7 +22,7 @@
                     <label class="label"><span class="label-text text-xs font-semibold uppercase">Status</span></label>
                     <select name="status" class="select select-bordered select-sm">
                         <option value="">Semua</option>
-                        @foreach (['DRAFT' => 'Draft', 'POSTED' => 'Posted', 'REVERSED' => 'Reversed'] as $kode => $label)
+                        @foreach (['DRAFT' => 'Draf', 'POSTED' => 'Diposting', 'REVERSED' => 'Dibalik'] as $kode => $label)
                             <option value="{{ $kode }}" @selected($status === $kode)>{{ $label }}</option>
                         @endforeach
                     </select>
@@ -32,7 +32,7 @@
 
             <div class="overflow-x-auto p-4">
                 <table class="table table-sm">
-                    <thead><tr><th>Nomor</th><th>Tanggal</th><th>Pelanggan</th><th>Gudang</th><th>Pesanan</th><th class="text-end">HPP</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Nomor</th><th>Tanggal</th><th>Pelanggan</th><th>Gudang</th><th>Pesanan</th>@can('lihatHarga')<th class="text-end">HPP</th>@endcan<th>Status</th></tr></thead>
                     <tbody>
                         @forelse ($suratJalan as $baris)
                             <tr>
@@ -41,11 +41,11 @@
                                 <td>{{ $baris->pelanggan?->nama }}</td>
                                 <td>{{ $baris->gudang?->nama }}</td>
                                 <td class="font-mono text-xs">{{ $baris->pesanan?->nomor }}</td>
-                                <td class="text-end">Rp {{ number_format($baris->total_hpp, 0, ',', '.') }}</td>
-                                <td><span class="badge {{ $baris->status === 'POSTED' ? 'badge-success' : ($baris->status === 'DRAFT' ? 'badge-ghost' : 'badge-error') }}">{{ $baris->status }}</span></td>
+                                @can('lihatHarga')<td class="text-end"><x-angka :n="$baris->total_hpp" /></td>@endcan
+                                <td><span class="badge {{ $baris->status === 'POSTED' ? 'badge-success' : ($baris->status === 'DRAFT' ? 'badge-ghost' : 'badge-error') }}"><x-kode :nilai="$baris->status" /></span></td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="py-6 text-center text-base-content/50">Belum ada surat jalan.</td></tr>
+                            <tr><td colspan="{{ auth()->user()->can('lihatHarga') ? 7 : 6 }}" class="py-6 text-center text-base-content/50">Belum ada surat jalan.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

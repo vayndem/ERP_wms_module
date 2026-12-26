@@ -1,7 +1,9 @@
 <div class="mm-top-navbar">
     <div class="mm-navbar-custom">
         <div class="flex items-center gap-3">
-            <i class="ri-menu-line wrapper-menu"></i>
+            <button type="button" class="wrapper-menu btn btn-ghost btn-circle h-10 min-h-10 w-10" aria-label="Buka atau tutup menu utama" aria-controls="mm-sidebar-toggle" aria-expanded="false">
+                <i class="ri-menu-line" aria-hidden="true"></i>
+            </button>
         </div>
 
         <div class="app-context-pill">
@@ -12,20 +14,25 @@
             </span>
         </div>
 
-        <div class="flex items-center gap-1">
-            <div class="change-mode">
-                <i class="fa-solid fa-sun theme-icon theme-icon-light" aria-hidden="true"></i>
-                <input type="checkbox" class="toggle toggle-sm" id="dark-mode" aria-label="Aktifkan mode gelap">
-                <i class="fa-solid fa-moon theme-icon theme-icon-dark" aria-hidden="true"></i>
-            </div>
+        <div class="flex items-center gap-1.5">
+            <button type="button" class="tombol-header" x-data @click="$dispatch('wms-bantuan')"
+                title="Cara menggunakan halaman ini" aria-label="Buka panduan halaman">
+                <i class="fa-solid fa-question" aria-hidden="true"></i>
+            </button>
 
-            <button type="button" class="btn btn-ghost btn-sm btn-circle" id="btnFullscreen" title="Layar penuh">
-                <i class="fa-solid fa-expand"></i>
+            <label class="tombol-header" title="Ganti tema terang atau gelap">
+                <input type="checkbox" class="sr-only" id="dark-mode" aria-label="Aktifkan mode gelap">
+                <i class="fa-solid fa-sun theme-icon theme-icon-light" aria-hidden="true"></i>
+                <i class="fa-solid fa-moon theme-icon theme-icon-dark" aria-hidden="true"></i>
+            </label>
+
+            <button type="button" class="tombol-header" id="btnFullscreen" title="Layar penuh" aria-label="Aktifkan layar penuh">
+                <i class="fa-solid fa-expand" aria-hidden="true"></i>
             </button>
 
             @auth
                 <div class="dropdown dropdown-end" x-data="notifikasiLonceng()">
-                    <button type="button" tabindex="0" class="btn btn-ghost btn-sm btn-circle" title="Notifikasi" @click="muat()">
+                    <button type="button" tabindex="0" class="tombol-header" title="Notifikasi" aria-label="Buka notifikasi" @click="muat()">
                         <div class="indicator">
                             <i class="fa-solid fa-bell"></i>
                             <span class="badge indicator-item badge-error badge-xs" x-show="belumDibaca > 0"
@@ -72,7 +79,7 @@
             @endauth
 
             <div class="dropdown dropdown-end">
-                <button type="button" tabindex="0" class="profile-circle">
+                <button type="button" tabindex="0" class="profile-circle" aria-label="Buka menu profil">
                     {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}{{ strtoupper(substr(explode(' ', auth()->user()->name)[1] ?? '', 0, 1)) }}
                 </button>
                 @auth

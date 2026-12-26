@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\Wms\InspectLpbRequest;
 use App\Http\Requests\Wms\PutawayLpbRequest;
 use App\Http\Requests\Wms\StoreReservasiPersediaanRequest;
@@ -14,7 +16,6 @@ use App\Services\ReplenishmentService;
 use App\Services\WarehouseExecutionService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\RedirectResponse;
-use RuntimeException;
 
 class WarehouseExecutionController extends Controller
 {
@@ -32,7 +33,9 @@ class WarehouseExecutionController extends Controller
 
         try {
             $service->putaway($lpb, $request->validated('locations'));
-        } catch (RuntimeException $exception) {
+        } catch (QueryException $exception) {
+            throw $exception;
+        } catch (AturanBisnis $exception) {
             return back()->withErrors($exception->getMessage());
         }
 
@@ -78,7 +81,9 @@ class WarehouseExecutionController extends Controller
 
         try {
             $npk = $service->createDraftIssue($pickingOrder);
-        } catch (RuntimeException $exception) {
+        } catch (QueryException $exception) {
+            throw $exception;
+        } catch (AturanBisnis $exception) {
             return back()->withErrors($exception->getMessage());
         }
 
@@ -102,7 +107,9 @@ class WarehouseExecutionController extends Controller
 
         try {
             $materialRequest = $service->createMaterialRequest($suggestion, (int) $request->user()->id);
-        } catch (RuntimeException $exception) {
+        } catch (QueryException $exception) {
+            throw $exception;
+        } catch (AturanBisnis $exception) {
             return back()->withErrors($exception->getMessage());
         }
 
@@ -111,6 +118,6 @@ class WarehouseExecutionController extends Controller
 
     private function ensureWarehouseAccess(FormRequest $request, int $gudangId): void
     {
-        abort_unless($request->user()->isSuperAdmin() || $request->user()->isWarehouse() || $request->user()->canAccessGudang($gudangId), 403);
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->canAccessGudang($gudangId), 403, 'Anda tidak punya akses ke gudang ini.');
     }
 }

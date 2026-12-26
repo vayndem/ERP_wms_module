@@ -39,6 +39,9 @@ class PemeriksaanConsiderPolicy
 
     public function confirm(User $user, PemeriksaanConsider $model): bool
     {
-        return $this->update($user, $model);
+        return $this->update($user, $model)
+            && $user->canAccessGudang((int) $model->gudang_consider_id)
+            && $user->canAccessGudang((int) $model->gudang_baik_id)
+            && $user->canAccessGudang((int) $model->gudang_rusak_id);
     }
 }

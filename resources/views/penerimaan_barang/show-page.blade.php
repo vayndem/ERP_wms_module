@@ -83,7 +83,7 @@
                                         @endif
                                     </td>
                                     @if ($financial)
-                                        <td class="text-end font-semibold">Rp {{ number_format((float) $detail->amount, 0, ',', '.') }}</td>
+                                        <td class="text-end font-semibold"><x-angka :n="(float) $detail->amount" /></td>
                                     @endif
                                 </tr>
                             @empty
@@ -112,7 +112,7 @@
                                         {{ number_format((float) $detail->jumlah_barang_diterima, 2, ',', '.') }} {{ $detail->bahan->satuan ?? '' }}
                                     </td>
                                     @if ($financial)
-                                        <td class="text-end font-semibold">Rp {{ number_format((float) $detail->harga, 0, ',', '.') }}</td>
+                                        <td class="text-end font-semibold"><x-angka :n="$detail->harga" /></td>
                                     @endif
                                 </tr>
                             @empty

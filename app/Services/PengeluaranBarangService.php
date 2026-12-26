@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\BarangTitipan;
 use App\Models\PengeluaranBarang;
 use App\Models\PengeluaranBarangDetail;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class PengeluaranBarangService
 {
@@ -48,11 +48,11 @@ class PengeluaranBarangService
     public function kirim(PengeluaranBarang $pengeluaran): PengeluaranBarang
     {
         if ($pengeluaran->status !== PengeluaranBarang::DRAFT) {
-            throw new RuntimeException('Hanya gate pass berstatus DRAFT yang dapat dikirim.');
+            throw new AturanBisnis('Hanya gate pass berstatus DRAFT yang dapat dikirim.');
         }
 
         if ($pengeluaran->details()->count() === 0) {
-            throw new RuntimeException('Gate pass tanpa barang tidak dapat dikirim.');
+            throw new AturanBisnis('Gate pass tanpa barang tidak dapat dikirim.');
         }
 
         $pengeluaran->update(['status' => PengeluaranBarang::DI_VENDOR]);
@@ -63,11 +63,11 @@ class PengeluaranBarangService
     public function terimaKembali(PengeluaranBarang $pengeluaran, array $barisKembali, string $tanggal): PengeluaranBarang
     {
         if (!in_array($pengeluaran->status, [PengeluaranBarang::DI_VENDOR, PengeluaranBarang::SEBAGIAN_KEMBALI], true)) {
-            throw new RuntimeException('Gate pass ini tidak sedang berada di vendor.');
+            throw new AturanBisnis('Gate pass ini tidak sedang berada di vendor.');
         }
 
         if ($barisKembali === []) {
-            throw new RuntimeException('Pilih minimal satu barang yang kembali.');
+            throw new AturanBisnis('Pilih minimal satu barang yang kembali.');
         }
 
         return DB::transaction(function () use ($pengeluaran, $barisKembali, $tanggal) {
@@ -102,7 +102,7 @@ class PengeluaranBarangService
     public function batalkan(PengeluaranBarang $pengeluaran): PengeluaranBarang
     {
         if (!in_array($pengeluaran->status, [PengeluaranBarang::DRAFT, PengeluaranBarang::DIBATALKAN], true)) {
-            throw new RuntimeException(
+            throw new AturanBisnis(
                 'Gate pass yang barangnya sudah keluar tidak dapat dibatalkan. Catat penerimaan kembali (atau tandai tidak kembali) lewat alur pengembalian.'
             );
         }
@@ -134,11 +134,11 @@ class PengeluaranBarangService
     public function selesaikanTitipan(BarangTitipan $titipan, string $status, string $tanggal): BarangTitipan
     {
         if ($titipan->status !== BarangTitipan::DITERIMA) {
-            throw new RuntimeException('Barang titipan ini sudah tidak berada dalam penguasaan kita.');
+            throw new AturanBisnis('Barang titipan ini sudah tidak berada dalam penguasaan kita.');
         }
 
         if (!in_array($status, [BarangTitipan::DIKEMBALIKAN, BarangTitipan::DIBELI, BarangTitipan::HILANG], true)) {
-            throw new RuntimeException('Status penyelesaian barang titipan tidak dikenal.');
+            throw new AturanBisnis('Status penyelesaian barang titipan tidak dikenal.');
         }
 
         $titipan->update(['status' => $status, 'tanggal_kembali' => $tanggal]);

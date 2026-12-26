@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\StoreKursPenutupRequest;
 use App\Models\RevaluasiKurs;
 use App\Services\RevaluasiKursService;
 use Illuminate\Http\Request;
-use RuntimeException;
 
 class RevaluasiKursController extends Controller
 {
@@ -41,7 +42,9 @@ class RevaluasiKursController extends Controller
 
         try {
             $hasil = $this->revaluasi->posting($periode, $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['revaluasi' => $e->getMessage()]);
         }
 

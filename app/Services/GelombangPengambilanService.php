@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\GelombangPengambilan;
 use App\Models\LokasiGudang;
 use App\Models\PesananPengambilan;
@@ -9,7 +10,6 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class GelombangPengambilanService
 {
@@ -28,11 +28,11 @@ class GelombangPengambilanService
     public function buat(int $gudangId, array $pickIds, string $strategi = 'LOKASI', ?string $catatan = null): GelombangPengambilan
     {
         if ($pickIds === []) {
-            throw new RuntimeException('Pilih minimal satu perintah pengambilan untuk digabung.');
+            throw new AturanBisnis('Pilih minimal satu perintah pengambilan untuk digabung.');
         }
 
         if (!array_key_exists($strategi, GelombangPengambilan::STRATEGI)) {
-            throw new RuntimeException('Strategi gelombang tidak dikenal.');
+            throw new AturanBisnis('Strategi gelombang tidak dikenal.');
         }
 
         return DB::transaction(function () use ($gudangId, $pickIds, $strategi, $catatan) {
@@ -42,18 +42,18 @@ class GelombangPengambilanService
                 ->get();
 
             if ($picks->count() !== count(array_unique($pickIds))) {
-                throw new RuntimeException('Sebagian perintah pengambilan tidak ditemukan.');
+                throw new AturanBisnis('Sebagian perintah pengambilan tidak ditemukan.');
             }
 
             foreach ($picks as $pick) {
                 if ((int) $pick->gudang_id !== $gudangId) {
-                    throw new RuntimeException("Perintah {$pick->number} bukan milik gudang yang dipilih.");
+                    throw new AturanBisnis("Perintah {$pick->number} bukan milik gudang yang dipilih.");
                 }
                 if ($pick->gelombang_id !== null) {
-                    throw new RuntimeException("Perintah {$pick->number} sudah tergabung di gelombang lain.");
+                    throw new AturanBisnis("Perintah {$pick->number} sudah tergabung di gelombang lain.");
                 }
                 if (!in_array($pick->status, ['RELEASED', 'PICKING'], true)) {
-                    throw new RuntimeException("Perintah {$pick->number} berstatus {$pick->status} dan tidak dapat digelombangkan.");
+                    throw new AturanBisnis("Perintah {$pick->number} berstatus {$pick->status} dan tidak dapat digelombangkan.");
                 }
             }
 
@@ -99,11 +99,11 @@ class GelombangPengambilanService
     public function rilis(GelombangPengambilan $gelombang, ?User $petugas = null): GelombangPengambilan
     {
         if ($gelombang->status !== GelombangPengambilan::DIRENCANAKAN) {
-            throw new RuntimeException('Hanya gelombang berstatus DIRENCANAKAN yang dapat dirilis.');
+            throw new AturanBisnis('Hanya gelombang berstatus DIRENCANAKAN yang dapat dirilis.');
         }
 
         if ($gelombang->pesanan()->count() === 0) {
-            throw new RuntimeException('Gelombang tanpa perintah pengambilan tidak dapat dirilis.');
+            throw new AturanBisnis('Gelombang tanpa perintah pengambilan tidak dapat dirilis.');
         }
 
         $gelombang->update([
@@ -118,13 +118,13 @@ class GelombangPengambilanService
     public function selesaikan(GelombangPengambilan $gelombang): GelombangPengambilan
     {
         if ($gelombang->status !== GelombangPengambilan::DIRILIS) {
-            throw new RuntimeException('Hanya gelombang yang sudah dirilis yang dapat diselesaikan.');
+            throw new AturanBisnis('Hanya gelombang yang sudah dirilis yang dapat diselesaikan.');
         }
 
         $belum = $gelombang->pesanan()->where('status', '!=', 'COMPLETED')->count();
 
         if ($belum > 0) {
-            throw new RuntimeException("Masih ada {$belum} perintah pengambilan yang belum selesai di gelombang ini.");
+            throw new AturanBisnis("Masih ada {$belum} perintah pengambilan yang belum selesai di gelombang ini.");
         }
 
         $gelombang->update([
@@ -138,7 +138,7 @@ class GelombangPengambilanService
     public function batalkan(GelombangPengambilan $gelombang): GelombangPengambilan
     {
         if ($gelombang->status === GelombangPengambilan::SELESAI) {
-            throw new RuntimeException('Gelombang yang sudah selesai tidak dapat dibatalkan.');
+            throw new AturanBisnis('Gelombang yang sudah selesai tidak dapat dibatalkan.');
         }
 
         return DB::transaction(function () use ($gelombang) {

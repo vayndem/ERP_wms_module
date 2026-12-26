@@ -50,8 +50,10 @@
                             <option value="{{ $k }}" @selected(request('status', 'ACTIVE') === $k)>{{ $v }}</option>
                         @endforeach
                     </select>
-                    <a class="btn btn-error" href="{{ route('aset.report.pdf', request()->query()) }}"><i class="fa-solid fa-file-pdf"></i> PDF</a>
-                    <a class="btn btn-success" href="{{ route('aset.report.excel', request()->query()) }}"><i class="fa-solid fa-file-excel"></i> Excel</a>
+                    <div class="wms-ekspor">
+                        <a aria-label="Unduh PDF" class="btn btn-error" href="{{ route('aset.report.pdf', request()->query()) }}"><i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                        <a aria-label="Unduh Excel" class="btn btn-success" href="{{ route('aset.report.excel', request()->query()) }}"><i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                    </div>
                 </form>
             </div>
             <div class="overflow-x-auto">
@@ -80,11 +82,11 @@
                                 <td>{{ $asset->location ?: '-' }}</td>
                                 <td>{{ $asset->condition }}</td>
                                 @if ($financial)
-                                    <td class="text-end">Rp {{ number_format($asset->acquisition_cost, 0, ',', '.') }}</td>
-                                    <td class="text-end">Rp {{ number_format($asset->book_value, 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$asset->acquisition_cost" /></td>
+                                    <td class="text-end"><x-angka :n="$asset->book_value" /></td>
                                 @endif
-                                <td><span class="badge {{ $asset->status === 'ACTIVE' ? 'badge-success' : 'badge-ghost' }}">{{ $asset->status }}</span></td>
-                                <td class="text-end"><a href="{{ route('aset.show', $asset) }}" class="btn btn-outline btn-primary btn-sm">Detail</a></td>
+                                <td><span class="badge {{ $asset->status === 'ACTIVE' ? 'badge-success' : 'badge-ghost' }}"><x-kode :nilai="$asset->status" /></span></td>
+                                <td class="text-end"><a href="{{ route('aset.show', $asset) }}" class="btn btn-outline btn-primary btn-sm wms-ikon" data-tip="Detail" aria-label="Detail"><i class="ri-eye-line" aria-hidden="true"></i></a></td>
                             </tr>
                         @empty
                             <tr><td colspan="10" class="py-4 text-center text-base-content/50">Belum ada aset.</td></tr>

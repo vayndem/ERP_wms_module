@@ -19,17 +19,17 @@ class StorePelepasanAsetRequest extends FormRequest
         $jenis = $this->input('disposal_type');
 
         return [
-            'disposal_date' => 'required|date',
+            'disposal_date' => 'required|date_format:Y-m-d|after_or_equal:2000-01-01|before_or_equal:today',
             'disposal_type' => ['required', Rule::in(array_keys(PelepasanAset::JENIS))],
             'proceeds' => [
                 'nullable',
                 Rule::requiredIf(in_array($jenis, [PelepasanAset::SALE, PelepasanAset::TRADE_IN], true)),
-                'numeric', 'min:0',
+                'numeric', 'decimal:0,2', 'min:0',
             ],
             'cash_bank_coa_id' => ['nullable', Rule::requiredIf($jenis === PelepasanAset::SALE), 'exists:wms_bagan_akun,id'],
             'supplier_id' => ['nullable', Rule::requiredIf($jenis === PelepasanAset::TRADE_IN), 'exists:suppliers,id'],
             'pesanan_pembelian_id' => ['nullable', 'exists:wms_pesanan_pembelian,id'],
-            'ppn_keluaran' => ['nullable', 'numeric', 'min:0'],
+            'ppn_keluaran' => ['nullable', 'numeric', 'decimal:0,2', 'min:0'],
             'reason' => 'required|string|max:1000',
         ];
     }
@@ -40,6 +40,13 @@ class StorePelepasanAsetRequest extends FormRequest
             'supplier_id' => 'supplier penerima tukar tambah',
             'ppn_keluaran' => 'PPN Keluaran',
             'proceeds' => 'nilai wajar / hasil pelepasan',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'disposal_date.before_or_equal' => 'Tanggal pelepasan aset tidak boleh di masa depan. Isi hari ini atau tanggal sebelumnya.',
         ];
     }
 

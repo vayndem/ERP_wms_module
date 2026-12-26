@@ -32,25 +32,24 @@ class StorePembayaranFakturRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'payment_number'              => ['required', 'string', 'max:30', 'regex:/^\d{2}-\d{2}-[A-Z]{2}-(?:I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)-\d{3}$/', 'unique:wms_pembayaran_faktur,payment_number'],
             'invoice_lpb_id'               => 'required|integer|exists:wms_faktur_pembelian,id',
-            'tanggal_pembayaran'           => 'required|date',
+            'tanggal_pembayaran'           => 'required|date_format:Y-m-d|after_or_equal:2000-01-01|before_or_equal:today',
             'metode_pembayaran'            => 'required|string|max:150',
             'coa_kas_bank_id'              => ['required', 'integer', Rule::exists('wms_bagan_akun', 'id')->where(
                 fn($query) => $query->where('is_active', 1)->where('is_postable', 1)->where('is_cash_bank', 1)
             )],
-            'jumlah_pembayaran'            => 'nullable|numeric|min:0',
-            'potongan_pph'               => 'nullable|numeric|min:0',
+            'jumlah_pembayaran'            => 'nullable|numeric|decimal:0,2|min:0',
+            'potongan_pph'               => 'nullable|numeric|decimal:0,2|min:0',
             'potongan_materai'             => ['nullable', 'numeric', Rule::in([0, 10000])],
-            'biaya_transfer_bank'          => 'nullable|numeric|min:0',
-            'selisih_bayar'                => 'nullable|numeric|min:0',
+            'biaya_transfer_bank'          => 'nullable|numeric|decimal:0,2|min:0',
+            'selisih_bayar'                => 'nullable|numeric|decimal:0,2|min:0',
             'jenis_selisih'                => ['nullable', Rule::requiredIf(fn() => (float) $this->input('selisih_bayar', 0) > 0), 'in:PENDAPATAN_SELISIH,BEBAN_SELISIH,UANG_MUKA_SUPPLIER'],
             'coa_selisih_id'               => ['nullable', Rule::requiredIf(fn() => (float) $this->input('selisih_bayar', 0) > 0), 'integer', Rule::exists('wms_bagan_akun', 'id')->where(
                 fn($query) => $query->where('is_active', 1)->where('is_postable', 1)
             )],
             'uang_muka_sumber_payment_id'  => ['nullable', 'integer', 'exists:wms_pembayaran_faktur,id'],
             'uang_muka_dipakai'            => [
-                'nullable', 'numeric', 'min:0',
+                'nullable', 'numeric', 'decimal:0,2', 'min:0',
                 Rule::requiredIf(fn() => filled($this->input('uang_muka_sumber_payment_id'))),
             ],
             'keterangan'                   => 'nullable|string',
@@ -85,5 +84,12 @@ class StorePembayaranFakturRequest extends FormRequest
                 $validator->errors()->add('uang_muka_dipakai', 'Nominal uang muka yang dipakai melebihi sisa uang muka supplier yang tersedia.');
             }
         }];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'tanggal_pembayaran.before_or_equal' => 'Tanggal bayar tidak boleh di masa depan. Isi hari ini atau tanggal sebelumnya.',
+        ];
     }
 }

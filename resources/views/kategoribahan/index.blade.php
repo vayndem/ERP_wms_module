@@ -45,18 +45,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="loading">
-                            <tr>
-                                <td colspan="8" class="py-6 text-center text-base-content/50">
-                                    <span class="loading loading-spinner loading-sm"></span> Memuat data...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!loading && rows.length === 0">
-                            <tr>
-                                <td colspan="8" class="py-6 text-center text-base-content/50">Data tidak ditemukan</td>
-                            </tr>
-                        </template>
+                        @include('partials.tabel-status', ['kolom' => 8])
                         <template x-for="row in rows" :key="row.id">
                             <tr>
                                 <td class="font-semibold text-primary" x-text="row.katnama"></td>
@@ -68,17 +57,13 @@
                                 <td x-text="row.coa_koreksi_opname_label || '-'"></td>
                                 <td class="text-end">
                                     <div class="flex items-center justify-end gap-1">
-                                        <button type="button" x-show="row.can_update" class="btn btn-outline btn-primary btn-sm"
-                                            @click="openAjaxModal(`{{ url('kategori-bahan') }}/${row.id}/edit`)">
-                                            <i class="fa-solid fa-pen"></i>
-                                        </button>
+                                        <button type="button" x-show="row.can_update" class="btn btn-outline btn-primary btn-sm wms-ikon"
+                                            @click="openAjaxModal(`{{ url('kategori-bahan') }}/${row.id}/edit`)" data-tip="Ubah" aria-label="Ubah"><i class="ri-pencil-line" aria-hidden="true"></i></button>
                                         <form :action="`{{ url('kategori-bahan') }}/${row.id}`" method="POST" x-show="row.can_delete" class="inline">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="btn btn-outline btn-error btn-sm"
-                                                @click="confirmAjaxDelete($event, 'Hapus kategori yang belum dipakai?')">
-                                                <i class="fa-solid fa-trash"></i>
-                                            </button>
+                                            <button type="submit" class="btn btn-outline btn-error btn-sm wms-ikon"
+                                                @click="confirmAjaxDelete($event, 'Hapus kategori yang belum dipakai?')" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                         </form>
                                     </div>
                                 </td>

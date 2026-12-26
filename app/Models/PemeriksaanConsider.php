@@ -9,7 +9,7 @@ class PemeriksaanConsider extends Model
     public const DRAFT = 'DRAFT';
     public const DIKONFIRMASI = 'DIKONFIRMASI';
     protected $guarded = ['id'];
-    protected $casts = ['tanggal' => 'date', 'dikonfirmasi_pada' => 'datetime'];
+    protected $casts = ['tanggal' => 'date:Y-m-d', 'dikonfirmasi_pada' => 'datetime'];
     public function gudangConsider()
     {
         return $this->belongsTo(Gudang::class, 'gudang_consider_id');

@@ -2,9 +2,9 @@
 
 namespace Tests\Unit;
 
+use App\Exceptions\AturanBisnis;
 use App\Services\PaymentAllocationService;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 class PaymentAllocationServiceTest extends TestCase
 {
@@ -38,7 +38,7 @@ class PaymentAllocationServiceTest extends TestCase
 
     public function test_overpayment_without_advance_type_is_rejected(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->service->calculate(100, 120, 0, 0, null);
     }
 }

@@ -20,7 +20,7 @@ class PelepasanAset extends Model
     ];
 
     protected $casts = [
-        'disposal_date' => 'date', 'proceeds' => 'decimal:2', 'book_value_at_disposal' => 'decimal:2',
+        'disposal_date' => 'date:Y-m-d', 'proceeds' => 'decimal:2', 'book_value_at_disposal' => 'decimal:2',
         'gain_amount' => 'decimal:2', 'loss_amount' => 'decimal:2',
         'dpp_ppn_keluaran' => 'decimal:2', 'ppn_keluaran' => 'decimal:2',
     ];

@@ -77,7 +77,7 @@ Role aktif:
 | 3 | `warehouse` | operasional gudang umum |
 | 4 | `accounting` | akuntansi dan kontrol |
 | 5 | `production` | operasional gudang produksi |
-| 6 | `accounting_manager` | approve faktur pembelian saja (maker-checker), ditambahkan 2026-09-05 |
+| 6 | `accounting_manager` | memutuskan persetujuan maker-checker (faktur supplier, jurnal manual, pembalikan dokumen, perubahan COA/mapping); selebihnya hanya melihat. Ditambahkan 2026-09-05, diperluas 2026-09-16 |
 
 Helper penting pada `User`:
 
@@ -124,17 +124,27 @@ Artinya:
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | Bypass policy | yes | no | no | no | no | no | no |
 | Supplier | yes | yes | no | no | no | no | no |
+| PO | yes | yes | no | no | yes | no | no |
 | Request (semua role kecuali Purchasing bisa buat) | yes | approve | yes | yes | approve | yes | yes |
 | LPB | yes | yes | no | yes | no | no | no |
 | NPK | yes | yes | no | yes | yes | yes | no |
 | Transfer Gudang | yes | no | no | yes | no | yes | no |
 | Stock Opname physical | yes | no | no | yes | no | yes | no |
 | Stock Opname valuation/posting | yes | no | no | no | yes | no | no |
-| Faktur Pembelian — create | yes | yes | no | no | no | no | no |
+| Faktur Pembelian — create | yes | yes | no | no | yes | no | no |
 | Faktur Pembelian — approve (maker-checker) | yes | no | no | no | no | no | yes |
 | Payment | yes | no | yes | no | no | no | no |
-| COA/Jurnal/Tax/Period Lock | yes | no | no | no | yes | no | no |
+| COA, jurnal manual, pajak, kunci periode — kelola | yes | no | no | no | yes | no | no |
+| Jurnal manual, pembalikan dokumen, perubahan COA — putuskan | yes | no | no | no | no | no | yes |
 | Dashboard Eksekutif | yes | no | no | no | yes | no | yes |
+| Pelanggan dan pesanan penjualan — create | yes | yes | no | no | yes | no | no |
+| Surat jalan — posting (gudang yang ditugaskan) | yes | no | no | yes | no | yes | no |
+| Faktur penjualan — posting | yes | no | no | no | yes | no | no |
+| Penerimaan pembayaran pelanggan | yes | no | yes | no | no | no | no |
+| Perintah kerja — create | yes | yes | no | no | no | yes | no |
+| BOM dan pusat kerja — kelola | yes | no | no | no | yes | yes | no |
+
+Kolom 0 selalu `yes` lewat `Gate::before`; pembuat tidak boleh menyetujui permintaannya sendiri dan itu ditolak di service. Sumbernya policy di `app/Policies`; gambar alurnya ada di `docs/alur`.
 
 ### 4.2 Produksi
 
@@ -147,6 +157,7 @@ Karakteristiknya:
 - bisa membuat dan melihat `NPK` (Pemakaian Barang) dari gudang yang di-assign
 - bisa membuat dan melihat `Transfer Gudang` yang melibatkan gudang yang di-assign
 - bisa membuat dan submit `Stock Opname` pada gudang yang di-assign
+- bisa membuat dan menyelesaikan `Perintah Kerja`, memposting `Surat Jalan` dari gudang yang di-assign, dan mengelola `BOM` serta `Pusat Kerja` (bersama Accounting)
 - tidak punya visibilitas finansial
 - tidak mengelola master gudang atau pembagian gudang
 
@@ -175,7 +186,7 @@ Supplier invoice sekarang tidak langsung diposting saat dibuat:
 - Hanya role `accounting_manager` yang bisa approve, lewat `POST faktur-pembelian/{id}/approve` (`FakturPembelianController::approve()`, gated `FakturPembelianPolicy::approve()`). Approve inilah yang memicu posting jurnal ke GL.
 - Invoice berstatus `PENDING_APPROVAL` tidak bisa dibayar (`FakturPembelianPolicy::pay()`) atau diretur (`ReturPembelianController` menolak LPB dari invoice yang masih pending).
 - Cek rekonsiliasi (`AccountingReconciliationService`) dan dashboard Finance mengecualikan invoice `PENDING_APPROVAL` supaya tidak muncul sebagai temuan/aksi palsu.
-- Gate lain (COA/jurnal manual, period lock, controlled reversal) **belum** ikut pola maker-checker ini — masih dipegang penuh oleh `accounting`.
+- Sejak 2026-09-16 pola yang sama dipakai untuk jurnal manual, pembalikan dokumen terkontrol, dan perubahan COA/mapping. Membuka kunci periode sengaja tidak digerbangi dan tetap dipegang `accounting`.
 
 ## 5. Gudang dan multi-warehouse
 
@@ -395,7 +406,7 @@ Empat hal yang sebelumnya tidak bisa dicatat sistem:
 
 ### 6.16 Invarian rekonsiliasi (sisi jual ikut diawasi, 2026-09-18)
 
-`AccountingReconciliationService::checks()` mengembalikan **delapan** invarian: `stock`, `journal`, `invoice`, `grni`, `ap`, **`ar`**, **`transit`**, `wip`.
+`AccountingReconciliationService::checks()` mengembalikan **11** invarian: `stock`, `stok_gudang`, `jurnal_dokumen`, `journal`, `invoice`, `grni`, `ap`, **`ar`**, `saldo_pelanggan`, **`transit`**, `wip`.
 
 - `ar` membandingkan jumlah `sisa_tagihan` faktur penjualan berstatus POSTED/PARTIALLY_PAID dengan saldo buku besar `PIUTANG_USAHA`.
 - Ditambahkan karena himpunannya **timpang**: sisi beli punya dua penjaga (`grni` dan `ap`), sisi jual nol. Angkanya sudah cocok saat diukur manual, jadi ini tidak memperbaiki data — ia menutup lubang di mana penyimpangan **di masa depan** akan lewat tanpa laporan, padahal penyimpangan serupa di hutang langsung berbunyi.
@@ -617,7 +628,7 @@ Daftar yang masih relevan per 2026-09-18:
 
 **Data demo diperkaya 2026-09-18**: dari 47 tabel domain kosong menjadi 20. Pengayaan itu sendiri membongkar lima cacat yang tidak pernah dijangkau test mana pun — selisih transfer tidak mengurangi stok master, invarian `transit` bertabrakan dengan residu selisih yang disengaja, `RekonsiliasiGudangService` masih menghitung nilai in-transit dan membuang jurnal berstatus REVERSED, serta urai kit dengan lebih dari satu komponen selalu melanggar unique index. Rinciannya di CLAUDE.md jebakan 14.
 
-**Sudah ditutup sejak daftar sebelumnya**: stok dalam perjalanan kini punya akun sendiri (`1304`, jurnal transfer dua tahap plus invariant `transit`); perintah kerja yang dibatalkan setelah menyerap biaya punya jalur hapus buku (`5308`); pengingat terjadwal yang dulu hanya menjangkau sisi beli kini mencakup piutang jatuh tempo, barang keluar belum kembali, cross dock yang menahan stok, dan perintah kerja mandek; delapan invarian rekonsiliasi dijaga `wms:periksa-invarian` yang berjalan 06.30 dan mengembalikan exit code bukan nol saat ada yang menyimpang; dan route yang menunjuk method controller tidak ada — dulu `request.*`, terakhir `pembelian.update-so-term` dan `pembelian.update-financials` — kini dijaga `ArchitectureConventionTest::test_every_route_points_at_a_controller_method_that_exists` alih-alih ditemukan satu per satu.
+**Sudah ditutup sejak daftar sebelumnya**: stok dalam perjalanan kini punya akun sendiri (`1304`, jurnal transfer dua tahap plus invariant `transit`); perintah kerja yang dibatalkan setelah menyerap biaya punya jalur hapus buku (`5308`); pengingat terjadwal yang dulu hanya menjangkau sisi beli kini mencakup piutang jatuh tempo, barang keluar belum kembali, cross dock yang menahan stok, dan perintah kerja mandek; 11 invarian rekonsiliasi dijaga `wms:periksa-invarian` yang berjalan 06.30 dan mengembalikan exit code bukan nol saat ada yang menyimpang; dan route yang menunjuk method controller tidak ada — dulu `request.*`, terakhir `pembelian.update-so-term` dan `pembelian.update-financials` — kini dijaga `ArchitectureConventionTest::test_every_route_points_at_a_controller_method_that_exists` alih-alih ditemukan satu per satu.
 
 **Bukan lagi utang teknis** (dipertahankan sebagai catatan historis): UI manajemen user + reset password + audit login, `.env.example`, NSFP pada faktur pembelian, lima laporan PSAK 1 lengkap termasuk Arus Kas, Perubahan Ekuitas dan CALK, PPh 22/4(2) Final, depresiasi otomatis garis lurus & saldo menurun, rekonsiliasi fiskal + PPh Badan + pajak tangguhan + kompensasi kerugian, field multi-currency ringan + PPN Impor, retur pembelian pasca-invoice, rename sweep baku Indonesia, migrasi Tailwind/daisyUI/Alpine, Material Request lintas role, dashboard task grid + chart + pengingat + progres, Dashboard Eksekutif, export Excel di seluruh laporan, scheduler + notifikasi terantre, lampiran dokumen, antrean kerja operator, cycle count ABC, wave picking, kitting, seluruh celah jasa (kapitalisasi, gate pass, barang titipan, tukar tambah), Lacak Pembelian, Kartu Skor Supplier, **maker-checker yang kini mencakup jurnal manual/pembalikan dokumen/perubahan COA**, **penilaian persediaan per gudang lewat dimensi gudang pada baris jurnal**, **sisi AR/penjualan lengkap**, dan **perintah kerja produksi dengan barang dalam proses**.
 

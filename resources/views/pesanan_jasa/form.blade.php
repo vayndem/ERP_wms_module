@@ -45,13 +45,15 @@
                     @php($rows = old('items', isset($po) ? $po->serviceDetails->toArray() : [[]]))
                     @foreach ($rows as $i => $row)
                         <div class="service-row grid grid-cols-1 gap-2 rounded-lg border border-base-300 p-2 md:grid-cols-12">
-                            <select required data-app-picker data-placeholder="Cari kategori jasa..." name="items[{{ $i }}][service_category_id]" class="select select-bordered md:col-span-3">
-                                @foreach ($categories as $c)
-                                    <option value="{{ $c->id }}" @selected(($row['service_category_id'] ?? null) == $c->id)>{{ $c->display_code }} — {{ $c->name }}</option>
-                                @endforeach
-                            </select>
+                            <div class="min-w-0 md:col-span-3">
+                                <select required data-app-picker data-placeholder="Cari kategori jasa..." name="items[{{ $i }}][service_category_id]" class="select select-bordered">
+                                    @foreach ($categories as $c)
+                                        <option value="{{ $c->id }}" @selected(($row['service_category_id'] ?? null) == $c->id)>{{ $c->display_code }} — {{ $c->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                             <input required name="items[{{ $i }}][description]" class="input input-bordered md:col-span-4" placeholder="Uraian jasa" value="{{ $row['description'] ?? '' }}">
-                            <input required type="number" min=".01" step=".01" name="items[{{ $i }}][quantity]" class="input input-bordered md:col-span-1" value="{{ $row['quantity'] ?? 1 }}">
+                            <input required type="number" data-money-input data-quantity min=".01" step=".01" name="items[{{ $i }}][quantity]" class="input input-bordered md:col-span-1" value="{{ $row['quantity'] ?? 1 }}">
                             <input required name="items[{{ $i }}][unit]" class="input input-bordered md:col-span-1" value="{{ $row['unit'] ?? 'JOB' }}">
                             <input required type="number" min=".01" step=".01" name="items[{{ $i }}][unit_price]" class="input input-bordered md:col-span-2" data-money-input placeholder="Harga" value="{{ $row['unit_price'] ?? '' }}">
                             <button type="button" class="btn btn-outline btn-error remove-row md:col-span-1">&times;</button>

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\BaganAkun;
 use App\Models\BuktiPotong;
 use App\Models\FakturPembelian;
@@ -20,7 +21,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use RuntimeException;
 use Tests\TestCase;
 
 class BuktiPotongTest extends TestCase
@@ -262,7 +262,7 @@ class BuktiPotongTest extends TestCase
             try {
                 $this->service()->terbitkan($bukti($faktur), 'NOMOR-TOLAK', null, $this->finance());
                 $this->fail('Penerbitan seharusnya ditolak: ' . $kata);
-            } catch (RuntimeException $e) {
+            } catch (AturanBisnis $e) {
                 $this->assertStringContainsString($kata, $e->getMessage());
             }
 
@@ -273,7 +273,7 @@ class BuktiPotongTest extends TestCase
         $this->assertSame(BuktiPotong::DITERBITKAN, $bukti($fakturD)->status);
         $this->assertSame('NOMOR-UJI-DUP', $bukti($fakturD)->nomor_bukti_djp);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('sudah dipakai');
         $this->service()->terbitkan($bukti($fakturE), 'NOMOR-UJI-DUP', null, $this->finance());
     }
@@ -415,7 +415,7 @@ class BuktiPotongTest extends TestCase
         try {
             $ekspor->xml(self::MASA_1, 'SEMUA');
             $this->fail('Ekspor harus diblokir selama pembayaran belum punya bukti potong.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString(KepatuhanPajakService::PEMBAYARAN_PPH_TANPA_BUKTI_POTONG, $e->getMessage());
         }
 
@@ -444,7 +444,7 @@ class BuktiPotongTest extends TestCase
         $this->assertSame(self::MASA_1 . '-15', $xpath->evaluate('string(//WithholdingDate)'));
 
         config(['app.npwp_perusahaan' => '']);
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $ekspor->xml(self::MASA_1, 'DRAFT');
     }
 
