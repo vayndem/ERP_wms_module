@@ -72,7 +72,7 @@ class FrontendReviewFixesTest extends TestCase
         }
 
         $pelanggan = file_get_contents(resource_path('views/pelanggan/index.blade.php'));
-        $this->assertStringContainsString('<td colspan="11"', $pelanggan);
+        $this->assertStringContainsString('<td colspan="8"', $pelanggan);
     }
 
     public function test_ringkasan_pajak_memakai_komponen_stats_daisyui(): void
@@ -80,9 +80,9 @@ class FrontendReviewFixesTest extends TestCase
         $laporan = file_get_contents(resource_path('views/laporan_pajak_djp/index.blade.php'));
 
         $this->assertStringContainsString('stats stats-vertical', $laporan);
-        $this->assertSame(4, preg_match_all('/<div class="stat(?:\s|\")/', $laporan));
-        $this->assertSame(4, substr_count($laporan, 'stat-title'));
-        $this->assertSame(4, substr_count($laporan, 'stat-value'));
+        $this->assertSame(6, preg_match_all('/<div class="stat(?:\s|\")/', $laporan));
+        $this->assertSame(6, substr_count($laporan, 'stat-title'));
+        $this->assertSame(6, substr_count($laporan, 'stat-value'));
     }
 
     public function test_form_memiliki_guard_submit_ganda_dan_umpan_balik_validasi(): void
@@ -119,7 +119,7 @@ class FrontendReviewFixesTest extends TestCase
 
         $this->assertStringNotContainsString('chart.options.plugins = chart.options.plugins', $chart);
         $this->assertStringContainsString('min-w-0 w-full overflow-hidden', $metric);
-        $this->assertStringContainsString('stats overflow-hidden', $dashboard);
+        $this->assertStringContainsString('stats w-full overflow-hidden', $dashboard);
         $this->assertStringContainsString('max-w-full flex-nowrap overflow-x-auto', $tabs);
     }
 }

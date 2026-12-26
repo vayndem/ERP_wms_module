@@ -135,12 +135,26 @@ class KonsistensiTemaTest extends TestCase
 
         $ambil = function (string $tema, string $token) use ($config): string {
             $potongan = substr($config, strpos($config, $tema));
-            preg_match("/'" . preg_quote($token, '/') . "':\\s*'(#[0-9a-fA-F]{6})'/", $potongan, $m);
+            preg_match("/'" . preg_quote($token, '/') . "':\\s*'(#[0-9a-fA-F]{6}|oklch\\([^']+\\))'/", $potongan, $m);
 
             return $m[1] ?? '';
         };
 
         $luminansi = function (string $heks): float {
+            if (preg_match('/^oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+)\)$/', $heks, $o)) {
+                $terang = (float) $o[1] / 100;
+                $a = (float) $o[2] * cos(deg2rad((float) $o[3]));
+                $b = (float) $o[2] * sin(deg2rad((float) $o[3]));
+                $l = ($terang + 0.3963377774 * $a + 0.2158037573 * $b) ** 3;
+                $m = ($terang - 0.1055613458 * $a - 0.0638541728 * $b) ** 3;
+                $s = ($terang - 0.0894841775 * $a - 1.2914855480 * $b) ** 3;
+                $jepit = fn (float $c): float => max(0.0, min(1.0, $c));
+
+                return 0.2126 * $jepit(4.0767416621 * $l - 3.3077115913 * $m + 0.2309699292 * $s)
+                    + 0.7152 * $jepit(-1.2684380046 * $l + 2.6097574011 * $m - 0.3413193965 * $s)
+                    + 0.0722 * $jepit(-0.0041960863 * $l - 0.7034186147 * $m + 1.7076147010 * $s);
+            }
+
             $heks = ltrim($heks, '#');
             $kanal = [];
 
@@ -184,6 +198,23 @@ class KonsistensiTemaTest extends TestCase
                 $luminansi($permukaan),
                 "Pada tema {$label} kartu harus lebih terang daripada halaman, supaya arah elevasi sama di kedua tema."
             );
+        }
+
+        foreach (['wms:' => 'terang', "'wms-dark'" => 'gelap'] as $tema => $label) {
+            foreach (['primary', 'secondary', 'accent', 'neutral', 'info', 'success', 'warning', 'error'] as $warna) {
+                $this->assertGreaterThanOrEqual(
+                    4.5,
+                    $kontras($ambil($tema, $warna . '-content'), $ambil($tema, $warna)),
+                    "Kontras isi terhadap {$warna} pada tema {$label} di bawah ambang WCAG AA."
+                );
+            }
+        }
+
+        foreach (['--rounded-box', '--rounded-btn', '--rounded-badge'] as $sudut) {
+            preg_match_all("/'" . $sudut . "':\s*'([^']+)'/", $config, $nilai);
+
+            $this->assertCount(2, $nilai[1], "Kedua tema wajib menetapkan {$sudut}.");
+            $this->assertSame($nilai[1][0], $nilai[1][1], "Sudut {$sudut} harus sama di kedua tema.");
         }
     }
 }
