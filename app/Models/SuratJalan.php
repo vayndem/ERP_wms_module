@@ -25,7 +25,7 @@ class SuratJalan extends Model
     ];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'total_hpp' => 'decimal:2',
         'diposting_pada' => 'datetime',
     ];
@@ -53,6 +53,20 @@ class SuratJalan extends Model
     public function isDraft(): bool
     {
         return $this->status === self::DRAFT;
+    }
+
+    public static function relasiTagihanTerkunci(): array
+    {
+        $kunci = fn ($query) => $query->lockForUpdate();
+
+        return [
+            'details' => $kunci,
+            'details.fakturDetails' => $kunci,
+            'details.fakturDetails.faktur' => $kunci,
+            'details.returDetails' => $kunci,
+            'details.returDetails.retur' => $kunci,
+            'details.returDetails.retur.faktur' => $kunci,
+        ];
     }
 
     public function isPosted(): bool

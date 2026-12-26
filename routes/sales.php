@@ -26,6 +26,7 @@ Route::middleware('auth')->group(function () {
     Route::post('surat-jalan/{suratJalan}/post', [SuratJalanController::class, 'post'])->name('surat-jalan.post');
     Route::post('surat-jalan/{suratJalan}/faktur', [SuratJalanController::class, 'faktur'])->name('surat-jalan.faktur');
     Route::post('surat-jalan/{suratJalan}/retur', [SuratJalanController::class, 'retur'])->name('surat-jalan.retur');
+    Route::post('retur-penjualan/{retur}/nota-retur', [\App\Http\Controllers\NotaReturController::class, 'penjualan'])->name('retur-penjualan.nota-retur');
 
     Route::get('data-pesanan', [DataPesananController::class, 'index'])->name('data-pesanan.index');
     Route::get('data-pesanan/create', [DataPesananController::class, 'create'])->name('data-pesanan.create');
@@ -42,6 +43,7 @@ Route::middleware('auth')->group(function () {
     Route::post('faktur-penjualan/{faktur}/post', [FakturPenjualanController::class, 'post'])->name('faktur-penjualan.post');
     Route::post('faktur-penjualan/{faktur}/bayar', [FakturPenjualanController::class, 'bayar'])->name('faktur-penjualan.bayar');
     Route::post('faktur-penjualan/{faktur}/uang-muka', [FakturPenjualanController::class, 'pakaiUangMuka'])->name('faktur-penjualan.uang-muka');
+    Route::post('faktur-penjualan/{faktur}/nomor-pajak', [FakturPenjualanController::class, 'nomorPajak'])->name('faktur-penjualan.nomor-pajak');
     Route::delete('faktur-penjualan/{faktur}', [FakturPenjualanController::class, 'destroy'])->name('faktur-penjualan.destroy');
 
     Route::get('piutang-aging', [PiutangAgingController::class, 'index'])->name('piutang-aging.index');
@@ -56,6 +58,7 @@ Route::middleware('auth')->group(function () {
     Route::get('routing-produksi', [RoutingProduksiController::class, 'index'])->name('routing-produksi.index');
     Route::post('routing-produksi/pusat-kerja', [RoutingProduksiController::class, 'storePusatKerja'])->name('routing-produksi.pusat-kerja');
     Route::post('routing-produksi/pusat-kerja/{pusatKerja}/status', [RoutingProduksiController::class, 'statusPusatKerja'])->name('routing-produksi.pusat-kerja.status');
+    Route::put('routing-produksi/pusat-kerja/{pusatKerja}/tarif', [RoutingProduksiController::class, 'tarifPusatKerja'])->name('routing-produksi.pusat-kerja.tarif');
     Route::post('routing-produksi/bom/{bom}/operasi', [RoutingProduksiController::class, 'storeOperasi'])->name('routing-produksi.operasi');
 
     Route::get('varians-pemakaian', [VariansPemakaianController::class, 'index'])->name('varians-pemakaian.index');

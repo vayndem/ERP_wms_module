@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\DataPesanan;
 use App\Models\LayerPersediaan;
 use App\Models\Pelanggan;
@@ -11,8 +12,8 @@ use App\Models\SuratJalan;
 use App\Models\SuratJalanAlokasi;
 use App\Models\SuratJalanDetail;
 use App\Models\User;
+use App\Models\TaxRate;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class PenjualanService
 {
@@ -33,7 +34,9 @@ class PenjualanService
 
         $tarif = (bool) ($data['is_ppn'] ?? true) ? (float) ($data['tarif_ppn'] ?? 11) : 0.0;
 
-        return round($dpp * (1 + $tarif / 100), 2);
+        $dpp = round((float) $dpp, 2);
+
+        return round($dpp + ($tarif > 0 ? TaxRate::ppnRupiah($dpp, $tarif) : 0.0), 2);
     }
 
     public function buatPesanan(array $data, User $user): PesananPenjualan
@@ -83,7 +86,7 @@ class PenjualanService
         $pesanan->loadMissing('details');
 
         $dpp = round((float) $pesanan->details->sum('total_harga'), 2);
-        $ppn = $pesanan->is_ppn ? round($dpp * (float) $pesanan->tarif_ppn / 100, 2) : 0.0;
+        $ppn = $pesanan->is_ppn ? TaxRate::ppnRupiah($dpp, (float) $pesanan->tarif_ppn) : 0.0;
 
         $pesanan->update([
             'total_dpp' => $dpp,
@@ -100,7 +103,7 @@ class PenjualanService
             $pesanan = PesananPenjualan::with('details')->lockForUpdate()->findOrFail($pesanan->id);
 
             if (!$pesanan->isOpen()) {
-                throw new RuntimeException('Hanya pesanan penjualan berstatus OPEN yang dapat dikirim.');
+                throw new AturanBisnis('Hanya pesanan penjualan berstatus OPEN yang dapat dikirim.');
             }
 
             $suratJalan = SuratJalan::create([
@@ -128,11 +131,11 @@ class PenjualanService
                 $detailPesanan = $pesanan->details->firstWhere('id', (int) $baris['pesanan_penjualan_detail_id']);
 
                 if (!$detailPesanan) {
-                    throw new RuntimeException('Baris pesanan penjualan tidak ditemukan.');
+                    throw new AturanBisnis('Baris pesanan penjualan tidak ditemukan.');
                 }
 
                 if ($jumlah > $detailPesanan->sisaKirim() + 0.000001) {
-                    throw new RuntimeException("Jumlah kirim {$detailPesanan->bahan?->nama} melebihi sisa pesanan.");
+                    throw new AturanBisnis("Jumlah kirim {$detailPesanan->bahan?->nama} melebihi sisa pesanan.");
                 }
 
                 $pesananProduksi = DataPesanan::where('pesanan_penjualan_detail_id', $detailPesanan->id)
@@ -152,7 +155,7 @@ class PenjualanService
             }
 
             if (!$adaBaris) {
-                throw new RuntimeException('Surat jalan harus memiliki minimal satu baris dengan jumlah lebih dari nol.');
+                throw new AturanBisnis('Surat jalan harus memiliki minimal satu baris dengan jumlah lebih dari nol.');
             }
 
             return $suratJalan->fresh('details');
@@ -165,7 +168,7 @@ class PenjualanService
             $suratJalan = SuratJalan::with('details.bahan', 'pesanan')->lockForUpdate()->findOrFail($suratJalan->id);
 
             if (!$suratJalan->isDraft()) {
-                throw new RuntimeException('Hanya surat jalan draft yang dapat diposting.');
+                throw new AturanBisnis('Hanya surat jalan draft yang dapat diposting.');
             }
 
             $this->crossDock->lepaskanUntukPengiriman($suratJalan);

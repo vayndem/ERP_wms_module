@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\FakturPenjualan;
 use App\Models\JurnalDetail;
@@ -9,7 +10,6 @@ use App\Models\PenerimaanPembayaran;
 use App\Models\ReturPenjualan;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use RuntimeException;
 
 class PiutangAgingService
 {
@@ -64,13 +64,21 @@ class PiutangAgingService
         $returSesudah = ReturPenjualan::whereIn('faktur_penjualan_id', $ids)
             ->where('status', ReturPenjualan::POSTED)
             ->where('tanggal', '>', $perTanggal->toDateString())
-            ->selectRaw('faktur_penjualan_id, SUM(total_dpp + total_ppn) as total')
+            ->selectRaw('faktur_penjualan_id, SUM(porsi_piutang) as total')
+            ->groupBy('faktur_penjualan_id')
+            ->pluck('total', 'faktur_penjualan_id');
+
+        $ppnReturSesudah = ReturPenjualan::whereIn('faktur_penjualan_id', $ids)
+            ->where('wms_retur_penjualan.status', ReturPenjualan::POSTED)
+            ->join('wms_jurnal', 'wms_jurnal.id', '=', 'wms_retur_penjualan.ppn_journal_id')
+            ->where('wms_jurnal.tanggal', '>', $perTanggal->toDateString())
+            ->selectRaw('faktur_penjualan_id, SUM(ppn_porsi_piutang) as total')
             ->groupBy('faktur_penjualan_id')
             ->pluck('total', 'faktur_penjualan_id');
 
         return $faktur
-            ->map(function (FakturPenjualan $item) use ($dibayar, $returSesudah, $perTanggal) {
-                $tagihan = (float) $item->grand_total + (float) ($returSesudah[$item->id] ?? 0);
+            ->map(function (FakturPenjualan $item) use ($dibayar, $returSesudah, $ppnReturSesudah, $perTanggal) {
+                $tagihan = (float) $item->grand_total + (float) ($returSesudah[$item->id] ?? 0) + (float) ($ppnReturSesudah[$item->id] ?? 0);
                 $sisa = round($tagihan - (float) ($dibayar[$item->id] ?? 0), 2);
 
                 if ($sisa <= 0.005) {
@@ -151,7 +159,7 @@ class PiutangAgingService
 
         try {
             $coaId = AccountingSetting::accountId(AccountingSetting::PIUTANG_USAHA);
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             return ['tersedia' => false, 'alasan' => $e->getMessage()];
         }
 

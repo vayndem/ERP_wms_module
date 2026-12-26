@@ -39,7 +39,7 @@ class PiutangAgingController extends Controller
         return Pdf::loadView('reports.table-pdf', [
             'title' => 'Umur Piutang per ' . $laporan['per_tanggal']->format('d-m-Y'),
             'columns' => $this->kolom(),
-            'rows' => $this->rows($laporan),
+            'rows' => $this->rows($laporan, true),
             'search' => '',
             'filters' => collect(array_filter([
                 'Per Tanggal' => $laporan['per_tanggal']->format('d-m-Y'),
@@ -56,7 +56,7 @@ class PiutangAgingController extends Controller
         $laporan = $this->laporan($request);
 
         return Excel::download(
-            new GenericTableExport($this->kolom(), $this->rows($laporan)),
+            new GenericTableExport($this->kolom(), $this->rows($laporan, false)),
             'umur-piutang-' . now()->format('Ymd-His') . '.xlsx'
         );
     }
@@ -86,14 +86,16 @@ class PiutangAgingController extends Controller
             ['key' => 'jatuh_tempo', 'label' => 'Jatuh Tempo', 'align' => 'left'],
             ['key' => 'hari_lewat', 'label' => 'Hari Lewat', 'align' => 'right'],
             ['key' => 'ember', 'label' => 'Umur', 'align' => 'left'],
-            ['key' => 'tagihan', 'label' => 'Tagihan', 'align' => 'right'],
-            ['key' => 'dibayar', 'label' => 'Dibayar', 'align' => 'right'],
-            ['key' => 'sisa', 'label' => 'Sisa Piutang', 'align' => 'right'],
+            ['key' => 'tagihan', 'label' => 'Tagihan', 'align' => 'right', 'desimal' => 2],
+            ['key' => 'dibayar', 'label' => 'Dibayar', 'align' => 'right', 'desimal' => 2],
+            ['key' => 'sisa', 'label' => 'Sisa Piutang', 'align' => 'right', 'desimal' => 2],
         ];
     }
 
-    private function rows(array $laporan): Collection
+    private function rows(array $laporan, bool $teks): Collection
     {
+        $uang = fn ($nilai) => $teks ? number_format($nilai, 2, ',', '.') : round((float) $nilai, 2);
+
         return collect($laporan['baris'])->map(fn ($baris) => [
             'pelanggan' => $baris['pelanggan'],
             'nomor' => $baris['nomor'],
@@ -101,9 +103,9 @@ class PiutangAgingController extends Controller
             'jatuh_tempo' => $baris['jatuh_tempo']?->format('d-m-Y') ?? '-',
             'hari_lewat' => $baris['hari_lewat'] > 0 ? $baris['hari_lewat'] : '-',
             'ember' => $baris['ember'],
-            'tagihan' => number_format($baris['tagihan'], 2, ',', '.'),
-            'dibayar' => number_format($baris['dibayar'], 2, ',', '.'),
-            'sisa' => number_format($baris['sisa'], 2, ',', '.'),
+            'tagihan' => $uang($baris['tagihan']),
+            'dibayar' => $uang($baris['dibayar']),
+            'sisa' => $uang($baris['sisa']),
         ]);
     }
 }

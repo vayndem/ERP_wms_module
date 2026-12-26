@@ -52,15 +52,36 @@ class SuratJalanDetail extends Model
         return $this->hasMany(FakturPenjualanDetail::class, 'surat_jalan_detail_id');
     }
 
+    public function returDetails()
+    {
+        return $this->hasMany(ReturPenjualanDetail::class, 'surat_jalan_detail_id');
+    }
+
     public function jumlahTerikatFaktur(): float
     {
-        return round((float) $this->fakturDetails()
-            ->whereHas('faktur', fn ($query) => $query->where('status', '!=', FakturPenjualan::VOID))
+        $baris = $this->relationLoaded('fakturDetails')
+            ? $this->fakturDetails
+            : $this->fakturDetails()->with('faktur')->get();
+
+        return round((float) $baris
+            ->filter(fn ($detail) => $detail->faktur && $detail->faktur->status !== FakturPenjualan::VOID)
+            ->sum('jumlah'), 6);
+    }
+
+    public function jumlahReturBelumDitagih(): float
+    {
+        $baris = $this->relationLoaded('returDetails')
+            ? $this->returDetails
+            : $this->returDetails()->with('retur.faktur')->get();
+
+        return round((float) $baris
+            ->filter(fn ($detail) => $detail->retur?->status === ReturPenjualan::POSTED
+                && (!$detail->retur->faktur || $detail->retur->faktur->status === FakturPenjualan::VOID))
             ->sum('jumlah'), 6);
     }
 
     public function sisaFaktur(): float
     {
-        return round((float) $this->jumlah - $this->jumlahTerikatFaktur(), 6);
+        return max(0.0, round((float) $this->jumlah - $this->jumlahTerikatFaktur() - $this->jumlahReturBelumDitagih(), 6));
     }
 }

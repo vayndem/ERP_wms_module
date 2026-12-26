@@ -31,7 +31,14 @@ class PelangganController extends Controller
             ->selectRaw('pelanggan_id, SUM(sisa_tagihan) as nilai')
             ->pluck('nilai', 'pelanggan_id');
 
-        return view('pelanggan.index', compact('pelanggan', 'cari', 'eksposur', 'piutangBerjalan'));
+        $saldoPelanggan = \App\Models\UangMukaPelanggan::whereIn('pelanggan_id', collect($pelanggan->items())->pluck('id'))
+            ->groupBy('pelanggan_id')
+            ->selectRaw('pelanggan_id, SUM(sisa) as nilai')
+            ->pluck('nilai', 'pelanggan_id')
+            ->map(fn ($nilai) => round((float) $nilai, 2));
+        $totalSaldoPelanggan = round((float) \App\Models\UangMukaPelanggan::sum('sisa'), 2);
+
+        return view('pelanggan.index', compact('pelanggan', 'cari', 'eksposur', 'piutangBerjalan', 'saldoPelanggan', 'totalSaldoPelanggan'));
     }
 
     public function create()
