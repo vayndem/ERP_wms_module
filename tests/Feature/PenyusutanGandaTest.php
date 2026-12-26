@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Aset;
 use App\Models\BaganAkun;
 use App\Models\Jurnal;
@@ -12,7 +13,6 @@ use App\Services\AsetAccountingService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
 use Tests\TestCase;
 
 class PenyusutanGandaTest extends TestCase
@@ -53,7 +53,7 @@ class PenyusutanGandaTest extends TestCase
         try {
             $service->depreciate($aset, $data);
             $this->fail('Penyusutan kedua untuk periode yang sama harus ditolak.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString('sudah disusutkan', $e->getMessage());
         }
 

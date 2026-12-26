@@ -49,7 +49,7 @@ class PaymentAndInvoiceTest extends TestCase
             ->get(route('reconciliation.show', 'invoice'))
             ->assertOk()
             ->assertSee('Detail Rekonsiliasi')
-            ->assertSee('Partially Paid');
+            ->assertSee('Dibayar sebagian');
     }
 
     public function test_void_payment_is_excluded_from_active_invoice_payments(): void
@@ -382,7 +382,7 @@ class PaymentAndInvoiceTest extends TestCase
 
     public function test_purchase_return_after_partially_paid_invoice_reduces_invoice_balance(): void
     {
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $sisaLayer = fn ($d) => (float) (LayerPersediaan::where('source_type', 'LPB_DETAIL')
             ->where('source_id', $d->id)->value('remaining_quantity') ?? 0);
 
@@ -460,7 +460,7 @@ class PaymentAndInvoiceTest extends TestCase
 
     public function test_purchase_return_after_fully_paid_invoice_creates_supplier_advance(): void
     {
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $accounting = app(WmsAccountingService::class);
         $numbers = app(DocumentNumberService::class);
         $category = KategoriBahan::where('katnama', 'Bahan Baku Paper')->firstOrFail();
@@ -592,7 +592,7 @@ class PaymentAndInvoiceTest extends TestCase
 
     public function test_purchase_return_reduces_stock_and_grni_then_can_be_reversed(): void
     {
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $lpb = PenerimaanBarang::where('document_type', 'GOODS')->whereDoesntHave('invoiceReceipts')->where('status', PenerimaanBarang::POSTED)->firstOrFail();
         $detail = $lpb->details()->where('jumlah_tersisa', '>', 0)->firstOrFail();
         $layer = LayerPersediaan::where('source_type', 'LPB_DETAIL')->where('source_id', $detail->id)->firstOrFail();

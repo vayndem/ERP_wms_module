@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Bahan;
 use App\Models\GelombangPengambilan;
 use App\Models\Gudang;
@@ -20,7 +21,6 @@ use App\Services\KittingService;
 use App\Services\WarehouseExecutionService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Auth;
-use RuntimeException;
 use Tests\TestCase;
 
 class WarehouseExecutionTest extends TestCase
@@ -174,7 +174,7 @@ class WarehouseExecutionTest extends TestCase
 
     public function test_cycle_count_refuses_an_unknown_class(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         app(CycleCountService::class)->mulai($this->gudangUtama()->id, 'Z', today()->toDateString());
     }
 
@@ -199,7 +199,7 @@ class WarehouseExecutionTest extends TestCase
         $this->assertSame(2, $gelombang->pesanan()->count());
         $this->assertSame([1, 2], $gelombang->pesanan()->pluck('urutan_dalam_gelombang')->map(fn ($n) => (int) $n)->all());
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $service->buat($gudang->id, [$picks[0]->id], 'LOKASI');
     }
 
@@ -221,7 +221,7 @@ class WarehouseExecutionTest extends TestCase
         try {
             $service->selesaikan($gelombang->fresh());
             $this->fail('Gelombang dengan perintah belum selesai seharusnya ditolak.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString('belum selesai', $e->getMessage());
         }
 
@@ -300,7 +300,7 @@ class WarehouseExecutionTest extends TestCase
         $ketersediaan = app(KittingService::class)->ketersediaan($kit, $gudang->id, 1);
         $this->assertFalse($ketersediaan[0]['cukup']);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         app(KittingService::class)->rakit($kit, $gudang->id, 1, today()->toDateString());
     }
 
@@ -326,7 +326,7 @@ class WarehouseExecutionTest extends TestCase
 
         $lokasi->assertMuat(1, $bahan);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $lokasi->assertMuat(2, $bahan);
     }
 
@@ -380,7 +380,7 @@ class WarehouseExecutionTest extends TestCase
         try {
             $eksekusi->inspect($lpb, []);
             $this->fail('QC lanjutan tanpa menyebut baris seharusnya ditolak.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString('menyebutkan baris', $e->getMessage());
         }
 

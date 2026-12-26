@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\FakturPembelian;
 use App\Models\Jurnal;
@@ -11,7 +12,6 @@ use App\Services\AccountingReconciliationService;
 use App\Services\RevaluasiKursService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 use Tests\TestCase;
 
 class RevaluasiKursTest extends TestCase
@@ -190,7 +190,7 @@ class RevaluasiKursTest extends TestCase
         try {
             $service->posting($periode, $user);
             $this->fail('Revaluasi tanpa kurs penutup seharusnya ditolak.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString('kurs penutupnya belum diisi', $e->getMessage());
         }
 
@@ -204,7 +204,7 @@ class RevaluasiKursTest extends TestCase
             'Satu posting periode harus menghasilkan tepat satu baris rincian per tagihan valas yang masih terbuka.'
         );
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('sudah pernah diposting');
 
         $service->posting($periode, $user);

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingPeriodLock;
 use App\Models\Gudang;
 use App\Models\Jurnal;
@@ -101,7 +102,7 @@ class PenerimaanTransferTanggalTest extends TestCase
             'locked_at' => now(),
         ]);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $service->terima($transfer);
     }
 }

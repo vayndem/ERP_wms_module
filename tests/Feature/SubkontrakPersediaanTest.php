@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Gudang;
 use App\Models\LayerPersediaan;
 use App\Models\PengirimanSubkontrak;
@@ -11,7 +12,6 @@ use App\Models\User;
 use App\Services\AccountingReconciliationService;
 use App\Services\SubkontrakService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use RuntimeException;
 use Tests\TestCase;
 
 class SubkontrakPersediaanTest extends TestCase
@@ -135,7 +135,7 @@ class SubkontrakPersediaanTest extends TestCase
         $pengiriman = $this->kirim(2);
         $detail = $pengiriman->details->first();
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('melebihi yang masih ada di vendor');
 
         app(SubkontrakService::class)->terima($pengiriman, [$detail->id => 5], today()->toDateString(), $this->operator());

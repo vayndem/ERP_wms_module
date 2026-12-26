@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\Bahan;
 use App\Models\DataPesanan;
@@ -17,7 +18,6 @@ use App\Services\DataPesananService;
 use App\Services\PenjualanService;
 use App\Services\SerapanProduksiService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use RuntimeException;
 use Tests\TestCase;
 
 class SerapanTenagaKerjaTest extends TestCase
@@ -138,7 +138,7 @@ class SerapanTenagaKerjaTest extends TestCase
         $produksi = User::where('type', User::ROLE_PRODUCTION)->firstOrFail();
         $pusat = $this->pusatKerja(0, 0);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('belum punya tarif');
 
         app(SerapanProduksiService::class)->catat($this->perintahKerja(), $pusat, [
@@ -155,7 +155,7 @@ class SerapanTenagaKerjaTest extends TestCase
 
         $pesanan->update(['status' => DataPesanan::SELESAI]);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('tidak menerima biaya baru');
 
         app(SerapanProduksiService::class)->catat($pesanan->fresh(), $pusat, [
@@ -206,7 +206,7 @@ class SerapanTenagaKerjaTest extends TestCase
             'locked_at' => now(),
         ]);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('dikunci');
 
         app(SerapanProduksiService::class)->batalkan($jamKerja);

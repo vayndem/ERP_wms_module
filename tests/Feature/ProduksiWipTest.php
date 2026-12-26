@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\Bahan;
 use App\Models\DataPesanan;
@@ -23,7 +24,6 @@ use App\Services\WmsAccountingService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 use Tests\TestCase;
 
 class ProduksiWipTest extends TestCase
@@ -202,7 +202,7 @@ class ProduksiWipTest extends TestCase
             0.0001
         );
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $service->catatBiaya($wo, DataPesananBiaya::NPK, 999999, 50000, today());
     }
 
@@ -213,7 +213,7 @@ class ProduksiWipTest extends TestCase
 
         $wo = $this->workOrderDirilis($user, $this->bahanBaku());
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         app(DataPesananService::class)->selesaikan($wo, 10, $user);
     }
 
@@ -307,7 +307,7 @@ class ProduksiWipTest extends TestCase
         $service = app(DataPesananService::class);
         $wo = $service->selesaikan($wo->fresh(), 6, $user);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $service->lepaskanUntukPengiriman($wo, 8);
     }
 
@@ -344,7 +344,7 @@ class ProduksiWipTest extends TestCase
 
         app(DataPesananService::class)->selesaikan($wo->fresh(), 10, $user);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         app(InventoryReversalService::class)->reverseNpk($npk, 'Koreksi setelah perintah kerja selesai.');
     }
 

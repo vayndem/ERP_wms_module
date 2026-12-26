@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\FakturPenjualan;
+use App\Models\Jurnal;
 use App\Models\JurnalDetail;
 use App\Models\PenerimaanPembayaran;
 use App\Models\ReturPenjualan;
@@ -109,7 +110,12 @@ class QueryTanggalSargableTest extends TestCase
                 $retur = (float) ReturPenjualan::where('faktur_penjualan_id', $item->id)
                     ->where('status', ReturPenjualan::POSTED)
                     ->whereRaw('DATE(tanggal) > ?', [$batas])
-                    ->sum(DB::raw('total_dpp + total_ppn'));
+                    ->sum('total_dpp');
+
+                $retur += (float) ReturPenjualan::where('faktur_penjualan_id', $item->id)
+                    ->where('status', ReturPenjualan::POSTED)
+                    ->whereIn('ppn_journal_id', Jurnal::whereRaw('DATE(tanggal) > ?', [$batas])->select('id'))
+                    ->sum('total_ppn');
 
                 $sisa = round((float) $item->grand_total + $retur - $dibayar, 2);
 

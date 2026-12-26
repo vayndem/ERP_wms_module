@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Gudang;
 use App\Models\LayerPersediaan;
 use App\Models\StokGudang;
@@ -10,7 +11,6 @@ use App\Models\User;
 use App\Services\StokGudangService;
 use App\Services\TransferGudangService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
-use RuntimeException;
 use Tests\TestCase;
 
 class AturanJenisGudangTest extends TestCase
@@ -55,7 +55,7 @@ class AturanJenisGudangTest extends TestCase
         try {
             $service->konfirmasi($this->transfer($normal, $rusak, (int) $stok->bahan_id));
             $this->fail('Transfer langsung ke Gudang Rusak seharusnya ditolak.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString('Consider', $e->getMessage());
         }
 
@@ -70,7 +70,7 @@ class AturanJenisGudangTest extends TestCase
             'uji'
         );
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('tidak dapat ditransfer kembali');
 
         $service->konfirmasi($this->transfer($rusak, $normal, (int) $stok->bahan_id));
@@ -93,7 +93,7 @@ class AturanJenisGudangTest extends TestCase
             'uji'
         );
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('pemeriksaan Consider');
 
         app(TransferGudangService::class)->konfirmasi(

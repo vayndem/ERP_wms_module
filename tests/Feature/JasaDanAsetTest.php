@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\AccountingSetting;
 use App\Models\Aset;
 use App\Models\BarangTitipan;
@@ -19,7 +20,6 @@ use App\Services\KapitalisasiAsetService;
 use App\Services\PengeluaranBarangService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Auth;
-use RuntimeException;
 use Tests\TestCase;
 
 class JasaDanAsetTest extends TestCase
@@ -113,7 +113,7 @@ class JasaDanAsetTest extends TestCase
     {
         Auth::login(User::factory()->create(['type' => User::ROLE_SUPER_ADMIN]));
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         app(AsetAccountingService::class)->dispose($this->asetAktif(), [
             'disposal_date' => today()->toDateString(),
             'disposal_type' => PelepasanAset::TRADE_IN,
@@ -356,7 +356,7 @@ class JasaDanAsetTest extends TestCase
         try {
             $service->batalkan($gatePass->fresh());
             $this->fail('Gate pass yang barangnya masih di vendor seharusnya tidak dapat dibatalkan.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString('sudah keluar', $e->getMessage());
         }
 
@@ -400,7 +400,7 @@ class JasaDanAsetTest extends TestCase
         $aset = $this->asetAktif();
         $aset->update(['status' => 'DISPOSED']);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         app(KapitalisasiAsetService::class)->assertDapatDikapitalisasi($aset->fresh());
     }
 
@@ -462,7 +462,7 @@ class JasaDanAsetTest extends TestCase
 
         $service->kirim($gatePass);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $service->kirim($gatePass->fresh());
     }
 
@@ -491,7 +491,7 @@ class JasaDanAsetTest extends TestCase
         $service->selesaikanTitipan($titipan, BarangTitipan::DIKEMBALIKAN, today()->toDateString());
         $this->assertSame(BarangTitipan::DIKEMBALIKAN, $titipan->fresh()->status);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $service->selesaikanTitipan($titipan->fresh(), BarangTitipan::DIKEMBALIKAN, today()->toDateString());
     }
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Bahan;
 use App\Models\Bom;
 use App\Models\CrossDock;
@@ -23,7 +24,6 @@ use App\Services\StokGudangService;
 use App\Services\WmsAccountingService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 use Tests\TestCase;
 
 class CrossDockDanBomTest extends TestCase
@@ -127,7 +127,7 @@ class CrossDockDanBomTest extends TestCase
         $detail = $this->penerimaanDetail($stok);
         $pesanan = $this->pesananTerbuka($stok, $user, 2);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('melebihi sisa pesanan');
 
         app(CrossDockService::class)->tandai([
@@ -148,7 +148,7 @@ class CrossDockDanBomTest extends TestCase
         $detail = $this->penerimaanDetail($stok);
         $pesanan = $this->pesananTerbuka($lain, $user, 1);
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $this->expectExceptionMessage('tidak sama');
 
         app(CrossDockService::class)->tandai([
@@ -270,11 +270,11 @@ class CrossDockDanBomTest extends TestCase
                 ],
             ], $user);
             $this->fail('Komponen ganda seharusnya ditolak.');
-        } catch (RuntimeException $e) {
+        } catch (AturanBisnis $e) {
             $this->assertStringContainsString('sekali', $e->getMessage());
         }
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
 
         $service->buat([
             'kode' => 'BOM-SELF-' . random_int(100, 999),
@@ -311,7 +311,7 @@ class CrossDockDanBomTest extends TestCase
         try {
             $service->buat($kedua, $user);
             $this->fail('Membuat BOM kedua untuk bahan yang sudah punya BOM aktif seharusnya ditolak.');
-        } catch (RuntimeException) {
+        } catch (AturanBisnis) {
         }
 
         $this->assertSame(
@@ -325,7 +325,7 @@ class CrossDockDanBomTest extends TestCase
 
         $this->assertTrue($penerus->isAktif());
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $service->ubahStatus($pertama, Bom::AKTIF);
     }
 

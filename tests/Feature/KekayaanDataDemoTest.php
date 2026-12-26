@@ -73,7 +73,7 @@ class KekayaanDataDemoTest extends TestCase
                 . 'mengorbankan keterhubungan buku besar dengan subledgernya.'
         );
 
-        $this->assertSame(8, $invarian->count(), 'Jumlah invarian berubah tanpa catatan.');
+        $this->assertSame(11, $invarian->count(), 'Jumlah invarian berubah tanpa catatan.');
     }
 
     public function test_the_demo_dataset_carries_both_halves_of_a_two_phase_transfer(): void

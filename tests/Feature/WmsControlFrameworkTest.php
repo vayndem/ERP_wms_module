@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\BaganAkun;
 use App\Models\Bahan;
 use App\Models\BiayaTambahan;
@@ -30,7 +31,7 @@ class WmsControlFrameworkTest extends TestCase
 
     public function test_reservation_updates_and_releases_reserved_balance_atomically(): void
     {
-        $user = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $user = $this->petugasGudang();
         Auth::login($user);
         $balance = StokGudang::whereRaw('stok_tersedia - stok_direservasi >= 1')->firstOrFail();
         $before = (float) $balance->stok_direservasi;
@@ -49,7 +50,7 @@ class WmsControlFrameworkTest extends TestCase
 
     public function test_transfer_uses_in_transit_then_receipt_without_changing_global_stock(): void
     {
-        $user = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $user = $this->petugasGudang();
         Auth::login($user);
         $source = StokGudang::whereRaw('stok_tersedia - stok_direservasi >= 1')->whereHas('gudang', fn ($query) => $query->where('jenis', Gudang::NORMAL))->firstOrFail();
         $target = Gudang::where('jenis', Gudang::NORMAL)->whereKeyNot($source->gudang_id)->firstOrFail();
@@ -127,7 +128,7 @@ class WmsControlFrameworkTest extends TestCase
     public function test_receiving_captures_lot_expiry_and_expired_stock_is_rejected_with_a_clear_message(): void
     {
         $purchasing = User::factory()->create(['type' => User::ROLE_PURCHASING]);
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $numbers = app(DocumentNumberService::class);
         $gudang = Gudang::where('nama', 'Gudang Utama')->firstOrFail();
         $bahan = Bahan::whereNotNull('kategori')->firstOrFail();
@@ -168,14 +169,14 @@ class WmsControlFrameworkTest extends TestCase
         try {
             app(StokGudangService::class)->ambilLayer((int) $gudang->id, (int) $bahan->id, $tersediaSebelumExpired, today());
             $this->fail('Stok yang lotnya sudah kedaluwarsa seharusnya tidak bisa diambil.');
-        } catch (\RuntimeException $exception) {
+        } catch (AturanBisnis $exception) {
             $this->assertStringContainsString('kedaluwarsa', $exception->getMessage());
         }
     }
 
     public function test_replenishment_suggestion_becomes_a_material_request_and_is_not_reopened_by_recalculation(): void
     {
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $gudang = Gudang::where('nama', 'Gudang Utama')->firstOrFail();
         $bahan = Bahan::whereNotNull('kategori')->firstOrFail();
 
@@ -238,7 +239,7 @@ class WmsControlFrameworkTest extends TestCase
     public function test_receiving_rejects_a_reused_lot_number_with_a_conflicting_expiry(): void
     {
         $purchasing = User::factory()->create(['type' => User::ROLE_PURCHASING]);
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $numbers = app(DocumentNumberService::class);
         $gudang = Gudang::where('nama', 'Gudang Utama')->firstOrFail();
         $bahan = Bahan::whereNotNull('kategori')->firstOrFail();
@@ -279,7 +280,7 @@ class WmsControlFrameworkTest extends TestCase
     public function test_lot_controlled_material_cannot_be_received_without_lot_and_expiry(): void
     {
         $purchasing = User::factory()->create(['type' => User::ROLE_PURCHASING]);
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $numbers = app(DocumentNumberService::class);
         $gudang = Gudang::where('nama', 'Gudang Utama')->firstOrFail();
         $bahan = Bahan::whereNotNull('kategori')->firstOrFail();
@@ -352,7 +353,7 @@ class WmsControlFrameworkTest extends TestCase
 
     public function test_two_putaway_lines_sharing_one_bin_are_counted_once_against_capacity(): void
     {
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $lpb = $this->buatLpbDuaBaris($warehouse, 'PAS');
         $pas = \App\Models\LokasiGudang::create(['gudang_id' => $lpb->gudang_id, 'code' => 'BIN-PAS', 'name' => 'Bin Pas', 'type' => 'RACK', 'capacity' => 8, 'active' => true]);
 
@@ -368,7 +369,7 @@ class WmsControlFrameworkTest extends TestCase
 
     public function test_putaway_places_each_line_in_its_own_bin_and_respects_capacity(): void
     {
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $lpb = $this->buatLpbDuaBaris($warehouse, 'PUTAWAY');
         $details = $lpb->details->values();
         $this->assertCount(2, $details);
@@ -397,7 +398,7 @@ class WmsControlFrameworkTest extends TestCase
 
     public function test_completed_picking_order_becomes_a_draft_npk_exactly_once(): void
     {
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $execution = app(WarehouseExecutionService::class);
         $layer = LayerPersediaan::where('remaining_quantity', '>', 0)->where('stock_status', 'AVAILABLE')->firstOrFail();
         $this->actingAs($warehouse);
@@ -424,7 +425,7 @@ class WmsControlFrameworkTest extends TestCase
 
     public function test_serial_registration_cannot_exceed_lot_quantity_and_status_is_updatable(): void
     {
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $layer = LayerPersediaan::where('remaining_quantity', '>', 0)->firstOrFail();
         $lot = \App\Models\LotPersediaan::create(['bahan_id' => $layer->bahan_id, 'lot_number' => 'LOT-SERIAL-1', 'quality_status' => 'RELEASED']);
         $layer->update(['inventory_lot_id' => $lot->id, 'initial_quantity' => 2]);
@@ -451,7 +452,7 @@ class WmsControlFrameworkTest extends TestCase
 
     public function test_reconciliation_flags_a_reservation_balance_that_no_longer_matches_live_reservations(): void
     {
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $this->actingAs($warehouse);
         $layer = LayerPersediaan::where('remaining_quantity', '>', 1)->where('stock_status', 'AVAILABLE')->firstOrFail();
         $service = app(RekonsiliasiGudangService::class);
@@ -471,7 +472,7 @@ class WmsControlFrameworkTest extends TestCase
 
     public function test_transfer_receipt_places_stock_into_a_bin_and_respects_capacity(): void
     {
-        $warehouse = User::factory()->create(['type' => User::ROLE_WAREHOUSE]);
+        $warehouse = $this->petugasGudang();
         $this->actingAs($warehouse);
         $service = app(TransferGudangService::class);
 
@@ -499,7 +500,7 @@ class WmsControlFrameworkTest extends TestCase
         try {
             $service->terima($transfer->fresh(), [], null, [$detail->id => $sempit->id]);
             $this->fail('Kapasitas bin tujuan seharusnya menolak penerimaan transfer.');
-        } catch (\RuntimeException $exception) {
+        } catch (AturanBisnis $exception) {
             $this->assertStringContainsString('Kapasitas lokasi', $exception->getMessage());
         }
 

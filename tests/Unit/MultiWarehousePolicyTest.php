@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\PembagianGudang;
 use App\Models\Gudang;
 use App\Models\PemeriksaanConsider;
 use App\Models\TransferGudang;
@@ -29,11 +30,19 @@ class MultiWarehousePolicyTest extends TestCase
     public function test_transfer_actions_follow_document_status(): void
     {
         $policy = new TransferGudangPolicy();
+        $gudangId = (int) Gudang::where('aktif', true)->where('boleh_transfer', true)->value('id');
         $user = new User(['type' => User::ROLE_WAREHOUSE]);
+        $user->setRelation('pembagianGudangs', collect([new PembagianGudang(['gudang_id' => $gudangId, 'boleh_transfer' => true])]));
+        $gudang = ['gudang_asal_id' => $gudangId, 'gudang_tujuan_id' => $gudangId];
 
-        $draft = (new TransferGudang())->forceFill(['status' => TransferGudang::DRAFT]);
-        $submitted = (new TransferGudang())->forceFill(['status' => TransferGudang::DIAJUKAN]);
-        $posted = (new TransferGudang())->forceFill(['status' => TransferGudang::DITERIMA]);
+        $draft = (new TransferGudang())->forceFill($gudang + ['status' => TransferGudang::DRAFT]);
+        $submitted = (new TransferGudang())->forceFill($gudang + ['status' => TransferGudang::DIAJUKAN]);
+        $posted = (new TransferGudang())->forceFill($gudang + ['status' => TransferGudang::DITERIMA]);
+
+        $tanpaPembagian = new User(['type' => User::ROLE_WAREHOUSE]);
+        $tanpaPembagian->setRelation('pembagianGudangs', collect());
+        $this->assertFalse($policy->update($tanpaPembagian, $draft));
+        $this->assertFalse($policy->confirm($tanpaPembagian, $submitted));
 
         $this->assertTrue($policy->update($user, $draft));
         $this->assertTrue($policy->submit($user, $draft));
@@ -62,9 +71,14 @@ class MultiWarehousePolicyTest extends TestCase
     public function test_confirmed_consider_decision_is_final(): void
     {
         $policy = new PemeriksaanConsiderPolicy();
+        $gudangId = (int) Gudang::where('aktif', true)->value('id');
         $user = new User(['type' => User::ROLE_WAREHOUSE]);
+        $user->setRelation('pembagianGudangs', collect([new PembagianGudang(['gudang_id' => $gudangId])]));
+        $tanpaPembagian = new User(['type' => User::ROLE_WAREHOUSE]);
+        $tanpaPembagian->setRelation('pembagianGudangs', collect());
 
-        $draft = (new PemeriksaanConsider())->forceFill(['status' => PemeriksaanConsider::DRAFT]);
+        $draft = (new PemeriksaanConsider())->forceFill(['status' => PemeriksaanConsider::DRAFT, 'gudang_consider_id' => $gudangId, 'gudang_baik_id' => $gudangId, 'gudang_rusak_id' => $gudangId]);
+        $this->assertFalse($policy->confirm($tanpaPembagian, $draft));
         $confirmed = (new PemeriksaanConsider())->forceFill(['status' => PemeriksaanConsider::DIKONFIRMASI]);
 
         $this->assertTrue($policy->confirm($user, $draft));

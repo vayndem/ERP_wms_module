@@ -2,18 +2,22 @@
 
 namespace Tests\Unit;
 
+use App\Models\Gudang;
+use App\Models\PembagianGudang;
 use App\Models\User;
 use App\Models\StockOpname;
 use App\Policies\StockOpnamePolicy;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class StockOpnamePolicyTest extends TestCase
 {
     public function test_warehouse_controls_physical_count_and_submit(): void
     {
         $policy = new StockOpnamePolicy();
+        $gudangId = (int) Gudang::where('aktif', true)->where('boleh_opname', true)->value('id');
         $warehouse = new User(['type' => User::ROLE_WAREHOUSE]);
-        $opname = new StockOpname(['status' => StockOpname::DRAFT]);
+        $warehouse->setRelation('pembagianGudangs', collect([new PembagianGudang(['gudang_id' => $gudangId, 'boleh_opname' => true])]));
+        $opname = new StockOpname(['status' => StockOpname::DRAFT, 'warehouse_id' => $gudangId]);
 
         $this->assertTrue($policy->create($warehouse));
         $this->assertTrue($policy->update($warehouse, $opname));

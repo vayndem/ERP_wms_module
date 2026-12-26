@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\BaganAkun;
 use App\Models\User;
 use App\Services\FinancialStatementService;
@@ -427,7 +428,7 @@ class FinancialStatementTest extends TestCase
         $this->assertEqualsWithDelta(440_000.0, $ulang['pajak_tangguhan_tercatat'], 0.01);
         $this->assertEqualsWithDelta(0.0, $ulang['gerakan_pajak_tangguhan'], 0.01);
 
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(AturanBisnis::class);
         $service->posting(today()->year, 10_000_000_000, today()->toDateString());
     }
 

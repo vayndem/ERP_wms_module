@@ -8,15 +8,62 @@ use App\Models\StokGudang;
 use App\Models\TransferGudang;
 use App\Models\User;
 use App\Services\AccountingReconciliationService;
+use App\Services\ExecutiveDashboardService;
 use App\Services\TransferGudangService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\DataGelombang2;
 use Tests\TestCase;
 
 class PersediaanDalamPerjalananTest extends TestCase
 {
     use DatabaseTransactions;
+    use DataGelombang2;
+
+    public function test_goods_in_transit_stay_in_the_stock_value_trend_and_reconcile_on_the_item_list(): void
+    {
+        $asal = $this->gudangBaru();
+        $lpb = $this->terima($asal, 10, 26000);
+        $bahanId = (int) $lpb->details->first()->id_bahan;
+        $nilai = fn () => collect(app(ExecutiveDashboardService::class)->inventoryValueTrend(6)['data'])->last();
+        $sebelum = $nilai();
+        $selisih = fn () => collect(app(ExecutiveDashboardService::class)->inventoryValueTrend(6)['selisih_transfer'])->last();
+        $selisihSebelum = $selisih();
+        $admin = $this->superAdmin();
+        $this->actingAs($admin);
+        $transfer = TransferGudang::create([
+            'nomor_transfer' => $this->kode('TRF'), 'tanggal' => today(), 'gudang_asal_id' => $asal->id,
+            'gudang_tujuan_id' => $this->gudangBaru()->id, 'status' => TransferGudang::DIAJUKAN, 'dibuat_oleh' => $this->pengguna(User::ROLE_WAREHOUSE)->id,
+        ]);
+        $transfer->details()->create(['bahan_id' => $bahanId, 'jumlah' => 1]);
+        app(TransferGudangService::class)->konfirmasi($transfer->fresh('details'));
+
+        $this->assertEqualsWithDelta($sebelum, $nilai(), 0.01);
+
+        $baris = collect($this->actingAs($admin)->getJson(route('bahan.index', ['draw' => 1, 'start' => 0, 'length' => -1]), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->json('data'))->firstWhere('id', $bahanId);
+        $this->assertEquals([9, 1, 10, 'VALID'], [(float) $baris['stok_onhand'], (float) $baris['stok_dalam_perjalanan'], (float) $baris['layer_quantity'], $baris['stock_status']]);
+        $this->assertEquals(260000, $baris['inventory_value']);
+
+        $this->assertEquals(10 - 1, $this->actingAs($admin)->get(route('pemakaian-barang.create'))->assertOk()->viewData('bahans')->firstWhere('id', $bahanId)->stok_onhand);
+        $rekon = $this->actingAs($admin)->get(route('reconciliation.show', 'stock'))->assertOk()->viewData('rows')->firstWhere('id', $bahanId);
+        $this->assertEquals(10, $rekon->stok_onhand);
+        $this->assertStringEndsWith('(termasuk 1 dalam perjalanan)', $rekon->nama);
+        $this->assertEquals(10, \App\Models\Bahan::findOrFail($bahanId)->stok_onhand);
+
+        $rincian = $this->actingAs($admin)->get(route('bahan.show', $bahanId))->assertOk()->viewData('dalamPerjalanan');
+        $this->assertEquals(1, $rincian->sum('jumlah'));
+        $this->assertInvarianValid();
+
+        $tujuan = $transfer->fresh('details');
+        $this->actingAs($admin);
+        app(TransferGudangService::class)->terima($tujuan, [$tujuan->details->first()->id => 0.6], null, [$tujuan->details->first()->id => 'Kurang saat diterima'], $admin->id);
+        $tren = app(ExecutiveDashboardService::class)->inventoryValueTrend(6);
+        $this->assertEqualsWithDelta($sebelum - 10400, collect($tren['data'])->last(), 0.01);
+        $this->assertEqualsWithDelta($selisihSebelum + 10400, collect($tren['selisih_transfer'])->last(), 0.01);
+        $this->assertInvarianValid();
+    }
 
     private function saldoAkun(string $key): float
     {
