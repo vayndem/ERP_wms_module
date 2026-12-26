@@ -8,12 +8,12 @@
                 <p class="text-base-content/60">Metode langsung, disusun dari mutasi akun kas/bank pada jurnal yang sudah diposting.</p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('financial-statements.arus-kas.pdf', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a href="{{ route('financial-statements.arus-kas.excel', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-ekspor">
+                    <a aria-label="Unduh PDF" href="{{ route('financial-statements.arus-kas.pdf', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                        <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                    <a aria-label="Unduh Excel" href="{{ route('financial-statements.arus-kas.excel', ['from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d')]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                        <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                </div>
             </div>
         </div>
 
@@ -51,7 +51,7 @@
                                     <tr>
                                         <td>{{ $row['account']?->nama_akun ?? 'Tanpa akun lawan' }}</td>
                                         <td class="text-end {{ $row['amount'] < 0 ? 'text-error' : '' }}">
-                                            Rp {{ number_format($row['amount'], 0, ',', '.') }}
+                                            <x-angka :n="$row['amount']" />
                                         </td>
                                     </tr>
                                 @empty
@@ -62,7 +62,7 @@
                                 <tr class="bg-base-200/40 font-bold">
                                     <td class="text-end">Subtotal {{ $nama }}</td>
                                     <td class="text-end {{ $section['subtotal'] < 0 ? 'text-error' : '' }}">
-                                        Rp {{ number_format($section['subtotal'], 0, ',', '.') }}
+                                        <x-angka :n="$section['subtotal']" />
                                     </td>
                                 </tr>
                             </tbody>
@@ -76,26 +76,26 @@
                     <tbody>
                         <tr>
                             <td>Saldo kas awal</td>
-                            <td class="text-end">Rp {{ number_format($data['saldo_awal'], 0, ',', '.') }}</td>
+                            <td class="text-end"><x-angka :n="$data['saldo_awal']" /></td>
                         </tr>
                         <tr>
                             <td>Kenaikan (penurunan) kas bersih</td>
                             <td class="text-end {{ $data['arus_bersih'] < 0 ? 'text-error' : '' }}">
-                                Rp {{ number_format($data['arus_bersih'], 0, ',', '.') }}
+                                <x-angka :n="$data['arus_bersih']" />
                             </td>
                         </tr>
                         <tr class="font-bold">
                             <td>Saldo kas akhir</td>
-                            <td class="text-end">Rp {{ number_format($data['saldo_akhir'], 0, ',', '.') }}</td>
+                            <td class="text-end"><x-angka :n="$data['saldo_akhir']" /></td>
                         </tr>
                         <tr>
                             <td>Saldo kas akhir menurut buku besar</td>
-                            <td class="text-end">Rp {{ number_format($data['saldo_akhir_buku'], 0, ',', '.') }}</td>
+                            <td class="text-end"><x-angka :n="$data['saldo_akhir_buku']" /></td>
                         </tr>
                         @if (abs($data['selisih']) >= 0.01)
                             <tr class="text-error font-bold">
                                 <td>Selisih (laporan tidak cocok dengan buku besar)</td>
-                                <td class="text-end">Rp {{ number_format($data['selisih'], 0, ',', '.') }}</td>
+                                <td class="text-end"><x-angka :n="$data['selisih']" /></td>
                             </tr>
                         @endif
                     </tbody>

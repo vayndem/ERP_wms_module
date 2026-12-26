@@ -6,7 +6,8 @@
             <h3 class="text-2xl font-bold">{{ $editing ? 'Edit' : 'Tambah' }} Aset</h3>
             <p class="text-base-content/60">Penyimpanan membentuk jurnal perolehan secara otomatis.</p>
         </div>
-        <form method="post" action="{{ $editing ? route('aset.update', $asset) : route('aset.store') }}" class="card border border-base-300 bg-base-100 shadow-sm">
+        <form method="post" action="{{ $editing ? route('aset.update', $asset) : route('aset.store') }}" class="card border border-base-300 bg-base-100 shadow-sm"
+            x-data="{ jenis: @js(old('acquisition_type', $asset->acquisition_type ?? 'OPENING_BALANCE')) }">
             @csrf
             @if ($editing)
                 @method('PUT')
@@ -53,11 +54,12 @@
                 <div class="form-control">
                     <label class="label"><span class="label-text font-semibold">Tanggal Perolehan *</span></label>
                     <input required type="date" name="acquisition_date" class="input input-bordered"
+                        :max="jenis === 'CASH' ? '{{ now()->toDateString() }}' : null"
                         value="{{ old('acquisition_date', isset($asset) ? $asset->acquisition_date->format('Y-m-d') : today()->format('Y-m-d')) }}">
                 </div>
                 <div class="form-control">
                     <label class="label"><span class="label-text font-semibold">Jenis Perolehan *</span></label>
-                    <select name="acquisition_type" class="select select-bordered">
+                    <select name="acquisition_type" class="select select-bordered" x-model="jenis">
                         @foreach (['OPENING_BALANCE' => 'Saldo Awal', 'CASH' => 'Tunai', 'CREDIT' => 'Hutang', 'GRANT' => 'Hibah', 'CORRECTION' => 'Koreksi'] as $k => $v)
                             <option value="{{ $k }}" @selected(old('acquisition_type', $asset->acquisition_type ?? null) === $k)>{{ $v }}</option>
                         @endforeach
@@ -75,7 +77,7 @@
                 @foreach ([['acquisition_cost', 'Harga Perolehan'], ['residual_value', 'Nilai Residu'], ['opening_accumulated_depreciation', 'Akumulasi Penyusutan Awal']] as [$n, $l])
                     <div class="form-control">
                         <label class="label"><span class="label-text font-semibold">{{ $l }} *</span></label>
-                        <input required type="number" min="0" step=".01" name="{{ $n }}" class="input input-bordered" value="{{ old($n, $asset->$n ?? 0) }}">
+                        <input required type="number" data-money-input min="0" step=".01" name="{{ $n }}" class="input input-bordered" value="{{ old($n, $asset->$n ?? 0) }}">
                     </div>
                 @endforeach
                 <div class="form-control">

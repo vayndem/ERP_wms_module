@@ -51,13 +51,13 @@
                                 <td><span class="badge {{ $c->is_active ? 'badge-success' : 'badge-ghost' }}">{{ $c->is_active ? 'Aktif' : 'Nonaktif' }}</span></td>
                                 <td class="text-end">
                                     @can('update', $c)
-                                        <button class="btn btn-outline btn-primary btn-sm" onclick="editCategory{{ $c->id }}.showModal()">Edit</button>
+                                        <button class="btn btn-outline btn-primary btn-sm wms-ikon" onclick="editCategory{{ $c->id }}.showModal()" data-tip="Edit" aria-label="Edit"><i class="ri-pencil-line" aria-hidden="true"></i></button>
                                     @endcan
                                     @can('delete', $c)
                                         <form method="post" action="{{ route('kategori-aset.destroy', $c) }}" class="inline swal-confirm-form" data-confirm="Hapus kategori aset ini?">
                                             @csrf
                                             @method('DELETE')
-                                            <button class="btn btn-outline btn-error btn-sm">Hapus</button>
+                                            <button class="btn btn-outline btn-error btn-sm wms-ikon" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
                                         </form>
                                     @endcan
                                 </td>

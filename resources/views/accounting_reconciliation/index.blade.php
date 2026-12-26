@@ -22,10 +22,10 @@
                         <div class="divider my-2"></div>
                         <p class="text-sm text-base-content/50">{{ $check['invalid'] }} bermasalah dari {{ $check['total'] }} pemeriksaan</p>
                         @if ($financial && array_key_exists('amount', $check) && $check['amount'] !== null)
-                            <p class="mt-2 font-semibold">Aktual: Rp {{ number_format($check['amount'], 2, ',', '.') }}</p>
+                            @include('accounting_reconciliation._rincian', ['judul' => 'Aktual', 'total' => $check['amount'], 'baris' => $check['rincian'] ?? []])
                         @endif
                         @if ($financial && array_key_exists('expected', $check) && $check['expected'] !== null)
-                            <p class="text-sm text-base-content/50">Seharusnya: Rp {{ number_format($check['expected'], 2, ',', '.') }}</p>
+                            @include('accounting_reconciliation._rincian', ['judul' => 'Seharusnya', 'total' => $check['expected'], 'baris' => $check['rincian_diharapkan'] ?? []])
                         @endif
                     </div>
                 </a>

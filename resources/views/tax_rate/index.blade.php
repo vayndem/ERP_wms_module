@@ -2,15 +2,14 @@
 
 @section('content')
     <div class="content-page"
-        x-data="{
-                ...wmsDataTable({
+        x-data="wmsExtend(wmsDataTable({
                     url: '{{ route('tax-rate.index') }}',
                     columns: [
                         { data: 'tax_type' }, { data: 'rate' }, { data: 'effective_from' },
                         { data: 'effective_until' }, { data: 'is_active' }, { data: 'description' },
                         { data: 'aksi', orderable: false, searchable: false },
                     ],
-                }),
+                }), {
                 editingId: null,
                 form: { tax_type: 'PPN', rate: '', effective_from: '', effective_until: '', description: '', is_active: true },
                 saving: false,
@@ -49,7 +48,7 @@
                         this.saving = false;
                     }
                 },
-            }">
+            })">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h3 class="text-2xl font-bold">Master Tarif Pajak</h3>
@@ -75,33 +74,20 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="loading">
-                            <tr>
-                                <td colspan="7" class="py-6 text-center text-base-content/50">
-                                    <span class="loading loading-spinner loading-sm"></span> Memuat data...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!loading && rows.length === 0">
-                            <tr>
-                                <td colspan="7" class="py-6 text-center text-base-content/50">Data tidak ditemukan</td>
-                            </tr>
-                        </template>
+                        @include('partials.tabel-status', ['kolom' => 7])
                         <template x-for="row in rows" :key="row.id">
                             <tr>
                                 <td class="font-semibold" x-text="row.tax_type"></td>
                                 <td x-text="`${Number(row.rate).toLocaleString('id-ID')}%`"></td>
-                                <td x-text="row.effective_from"></td>
-                                <td x-text="row.effective_until || '-'"></td>
+                                <td x-text="formatTanggal(row.effective_from)"></td>
+                                <td x-text="formatTanggal(row.effective_until)"></td>
                                 <td>
                                     <span class="badge" :class="row.is_active ? 'badge-success' : 'badge-ghost'"
                                         x-text="row.is_active ? 'Aktif' : 'Nonaktif'"></span>
                                 </td>
                                 <td x-text="row.description || '-'"></td>
                                 <td class="text-center">
-                                    <button type="button" class="btn btn-outline btn-primary btn-sm" @click="openEdit(row)">
-                                        <i class="fa-solid fa-pen-to-square"></i> Edit
-                                    </button>
+                                    <button type="button" class="btn btn-outline btn-primary btn-sm wms-ikon" @click="openEdit(row)" data-tip="Edit" aria-label="Edit"><i class="ri-pencil-line" aria-hidden="true"></i></button>
                                 </td>
                             </tr>
                         </template>
@@ -141,7 +127,7 @@
                         </div>
                         <div class="form-control">
                             <label class="label"><span class="label-text font-semibold">Tarif (%)</span></label>
-                            <input type="number" min="0" max="100" step="0.0001" x-model="form.rate" class="input input-bordered" required>
+                            <input type="number" data-money-input data-quantity data-decimals="4" min="0" max="100" step="0.0001" x-model="form.rate" class="input input-bordered" required>
                         </div>
                         <div class="form-control">
                             <label class="label"><span class="label-text font-semibold">Berlaku Mulai</span></label>

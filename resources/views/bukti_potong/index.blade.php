@@ -56,14 +56,14 @@
                             @if ($baris['bisa_dihitung'])
                                 <tr class="{{ abs($baris['selisih']) > 0.005 ? 'bg-error/10 text-error font-semibold' : '' }}">
                                     <td>{{ \App\Models\BuktiPotong::LABEL_JENIS[$baris['jenis']] }}</td>
-                                    <td class="text-end">Rp {{ number_format($baris['bukti'], 2, ',', '.') }}</td>
-                                    <td class="text-end">Rp {{ number_format($baris['buku_besar'], 2, ',', '.') }}</td>
-                                    <td class="text-end">Rp {{ number_format($baris['selisih'], 2, ',', '.') }}</td>
+                                    <td class="text-end">Rp&nbsp;{{ number_format($baris['bukti'], 2, ',', '.') }}</td>
+                                    <td class="text-end">Rp&nbsp;{{ number_format($baris['buku_besar'], 2, ',', '.') }}</td>
+                                    <td class="text-end">Rp&nbsp;{{ number_format($baris['selisih'], 2, ',', '.') }}</td>
                                 </tr>
                             @else
                                 <tr>
                                     <td>{{ \App\Models\BuktiPotong::LABEL_JENIS[$baris['jenis']] }}</td>
-                                    <td class="text-end">Rp {{ number_format($baris['bukti'], 2, ',', '.') }}</td>
+                                    <td class="text-end">Rp&nbsp;{{ number_format($baris['bukti'], 2, ',', '.') }}</td>
                                     <td colspan="2" class="text-end text-base-content/60">tidak dapat dihitung: mapping akun Hutang PPh belum diatur</td>
                                 </tr>
                             @endif
@@ -121,8 +121,8 @@
                                 <td>{{ $baris->penerima_nama }}</td>
                                 <td>{{ $baris->label_jenis }}</td>
                                 <td class="font-mono text-xs">{{ $baris->kode_objek_pajak ?: '-' }}</td>
-                                <td class="text-end">Rp {{ number_format((float) $baris->dasar_pengenaan, 2, ',', '.') }}</td>
-                                <td class="text-end">Rp {{ number_format((float) $baris->jumlah_pph, 2, ',', '.') }}</td>
+                                <td class="text-end">Rp&nbsp;{{ number_format((float) $baris->dasar_pengenaan, 2, ',', '.') }}</td>
+                                <td class="text-end">Rp&nbsp;{{ number_format((float) $baris->jumlah_pph, 2, ',', '.') }}</td>
                                 <td class="font-mono text-xs">{{ $baris->pembayaran?->payment_number }}</td>
                                 <td>
                                     <span class="badge badge-sm {{ match ($baris->status) { 'DITERBITKAN' => 'badge-success', 'DRAFT' => 'badge-ghost', default => 'badge-neutral' } }}">@include('bukti_potong._status-label', ['statusCode' => $baris->status])</span>
@@ -163,7 +163,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <button type="submit" formaction="{{ route('bukti-potong.xml') }}" class="btn btn-outline btn-sm" @disabled($penghalang->isNotEmpty())>Unduh XML BPPU (berdasarkan contoh DJP)</button>
+                    <button type="submit" formaction="{{ route('bukti-potong.xml') }}" class="btn btn-outline btn-sm h-auto max-w-full whitespace-normal py-2" @disabled($penghalang->isNotEmpty())>Unduh XML BPPU (berdasarkan contoh DJP)</button>
                     <button type="submit" formaction="{{ route('bukti-potong.excel') }}" class="btn btn-ghost btn-sm">Unduh Excel internal</button>
                 </form>
             </div>

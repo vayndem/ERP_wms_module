@@ -35,7 +35,7 @@
                         <option value="NPK">Pemakaian Barang</option>
                         <option value="INVOICE_SUPPLIER">Invoice Supplier</option>
                         <option value="PELUNASAN_HUTANG">Pelunasan Hutang</option>
-                        <option value="REVERSAL">Reversal</option>
+                        <option value="REVERSAL">Jurnal balik</option>
                         <option value="ASSET_ACQUISITION">Perolehan Aset</option>
                         <option value="ASSET_DEPRECIATION">Penyusutan Aset</option>
                     </select>
@@ -44,9 +44,9 @@
                     <label class="label"><span class="label-text font-semibold text-xs uppercase">Status</span></label>
                     <select class="select select-bordered select-sm" x-model="extraParams.status">
                         <option value="">Semua status</option>
-                        <option value="DRAFT">Draft</option>
-                        <option value="POSTED">Posted</option>
-                        <option value="REVERSED">Reversed</option>
+                        <option value="DRAFT">Draf</option>
+                        <option value="POSTED">Diposting</option>
+                        <option value="REVERSED">Dibalik</option>
                     </select>
                 </div>
                 <div class="form-control">
@@ -59,8 +59,10 @@
                 </div>
                 <div class="flex items-end gap-2">
                     <button type="button" class="btn btn-outline btn-sm flex-1" @click="extraParams = { sumber_transaksi: '', status: '', date_from: '', date_to: '' }">Reset Filter</button>
-                    <a :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm" title="PDF"><i class="fa-solid fa-file-pdf"></i></a>
-                    <a :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm" title="Excel"><i class="fa-solid fa-file-excel"></i></a>
+                    <div class="wms-ekspor">
+                        <a aria-label="Unduh PDF" :href="buildReportUrl()" target="_blank" rel="noopener" class="btn btn-error btn-sm" title="PDF"><i class="fa-solid fa-file-pdf"></i></a>
+                        <a aria-label="Unduh Excel" :href="buildReportUrl('excel')" target="_blank" rel="noopener" class="btn btn-success btn-sm" title="Excel"><i class="fa-solid fa-file-excel"></i></a>
+                    </div>
                 </div>
             </div>
 
@@ -85,56 +87,26 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="loading">
-                            <tr>
-                                <td colspan="7" class="py-6 text-center text-base-content/50">
-                                    <span class="loading loading-spinner loading-sm"></span> Memuat data...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!loading && rows.length === 0">
-                            <tr>
-                                <td colspan="7" class="py-6 text-center text-base-content/50">Data tidak ditemukan</td>
-                            </tr>
-                        </template>
+                        @include('partials.tabel-status', ['kolom' => 7])
                         <template x-for="row in rows" :key="row.id">
                             <tr>
                                 <td class="font-bold text-primary" x-text="row.no_jurnal"></td>
-                                <td x-text="row.tanggal"></td>
-                                <td><span class="badge badge-ghost" x-text="String(row.sumber_transaksi || '-').replaceAll('_', ' ')"></span></td>
+                                <td x-text="formatTanggal(row.tanggal)"></td>
+                                <td><span class="badge badge-ghost" x-text="labelKode(row.sumber_transaksi)"></span></td>
                                 <td x-text="row.keterangan || '-'"></td>
                                 <td class="text-end font-bold text-success" x-text="formatRupiah(row.total_debit)"></td>
                                 <td class="text-end font-bold text-error" x-text="formatRupiah(row.total_kredit)"></td>
-                                <td class="text-center">
-                                    <div class="flex items-center justify-center gap-1">
-                                        <button type="button" class="btn btn-outline btn-info btn-sm" @click="openShow(row.id, $refs.jurnalShowDialog)">
-                                            <i class="fa-solid fa-eye"></i>
-                                        </button>
-                                        <button type="button" x-show="row.can_post" class="btn btn-success btn-sm" title="Posting"
-                                            @click="AppAlert.confirm('Setelah diposting jurnal akan terkunci. Lanjutkan?').then(r => r.isConfirmed && postJurnal(row.id))">
-                                            <i class="fa-solid fa-check"></i>
-                                        </button>
-                                        <button type="button" x-show="row.can_approve" class="btn btn-success btn-sm" title="Setujui dan posting"
-                                            @click="AppAlert.confirm('Setujui jurnal ini? Setelah disetujui jurnal langsung diposting dan terkunci.').then(r => r.isConfirmed && putuskanJurnal(row.id, 'approve'))">
-                                            <i class="fa-solid fa-check-double"></i>
-                                        </button>
-                                        <button type="button" x-show="row.can_approve" class="btn btn-outline btn-warning btn-sm" title="Kembalikan ke draft"
-                                            @click="AppAlert.confirm('Kembalikan jurnal ini ke draft untuk diperbaiki?').then(r => r.isConfirmed && putuskanJurnal(row.id, 'reject'))">
-                                            <i class="fa-solid fa-rotate-left"></i>
-                                        </button>
-                                        <button type="button" x-show="row.can_reverse" class="btn btn-outline btn-error btn-sm" title="Balik jurnal"
-                                            @click="AppAlert.confirm('Buat jurnal pembalik? Transaksi sumber tidak otomatis dibatalkan.').then(r => r.isConfirmed && reverseJurnal(row.id))">
-                                            <i class="fa-solid fa-rotate-left"></i>
-                                        </button>
-                                        <button type="button" x-show="row.can_update" class="btn btn-outline btn-warning btn-sm"
-                                            @click="openAjaxModal(`{{ url('jurnal') }}/${row.id}/edit`)">
-                                            <i class="fa-solid fa-pen-to-square"></i>
-                                        </button>
-                                        <button type="button" x-show="row.can_delete" class="btn btn-outline btn-error btn-sm"
-                                            @click="AppAlert.confirm('Hapus jurnal draft ini beserta detailnya?').then(r => { if (r.isConfirmed) fetch(`{{ url('jurnal') }}/${row.id}`, { method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } }).then(r => r.json()).then(d => { AppAlert.auto(d); fetchData(); }).catch(() => AppAlert.error('Gagal menghapus data.')) })">
-                                            <i class="fa-solid fa-trash"></i>
-                                        </button>
-                                    </div>
+                                <td class="text-end">
+                                    <x-aksi-baris :utama="[
+                                        ['label' => 'Posting', 'nada' => 'utama', 'tampil' => 'row.can_post', 'nomor' => 'row.no_jurnal', 'klik' => 'postJurnal(row.id)', 'tanya' => '`Posting jurnal ${row.no_jurnal}? Setelah diposting jurnal terkunci.`'],
+                                        ['label' => 'Setujui & posting', 'nada' => 'utama', 'tampil' => 'row.can_approve', 'nomor' => 'row.no_jurnal', 'klik' => 'putuskanJurnal(row.id, \'approve\')', 'tanya' => '`Setujui jurnal ${row.no_jurnal}? Jurnal langsung diposting dan terkunci.`'],
+                                        ['label' => 'Kembalikan ke draft', 'tampil' => 'row.can_approve', 'nomor' => 'row.no_jurnal', 'klik' => 'putuskanJurnal(row.id, \'reject\')', 'tanya' => '`Kembalikan jurnal ${row.no_jurnal} ke draft untuk diperbaiki?`'],
+                                        ['label' => 'Lihat', 'nomor' => 'row.no_jurnal', 'klik' => 'openShow(row.id, $refs.jurnalShowDialog)'],
+                                        ['label' => 'Ubah', 'tampil' => 'row.can_update', 'nomor' => 'row.no_jurnal', 'klik' => 'openAjaxModal(`' . url('jurnal') . '/${row.id}/edit`)'],
+                                    ]" :lainnya="[
+                                        ['label' => 'Hapus draft', 'tampil' => 'row.can_delete', 'nomor' => 'row.no_jurnal', 'klik' => 'hapusJurnal(row.id)', 'tanya' => '`Hapus jurnal draft ${row.no_jurnal} beserta rinciannya?`'],
+                                        ['label' => 'Balik jurnal', 'tampil' => 'row.can_reverse', 'nomor' => 'row.no_jurnal', 'klik' => 'reverseJurnal(row.id)', 'tanya' => '`Buat jurnal pembalik untuk ${row.no_jurnal}? Transaksi sumber tidak otomatis dibatalkan.`'],
+                                    ]" />
                                 </td>
                             </tr>
                         </template>
@@ -162,8 +134,8 @@
                 <div class="modal-box max-w-3xl" x-show="jurnal">
                     <h3 class="mb-4 text-lg font-bold"><i class="fa-solid fa-book"></i> Jurnal: <span x-text="jurnal?.no_jurnal"></span></h3>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-                        <div><p class="text-sm text-base-content/50">Tanggal</p><p class="text-lg font-bold" x-text="jurnal?.tanggal"></p></div>
-                        <div><p class="text-sm text-base-content/50">Sumber Transaksi</p><p class="text-lg font-bold" x-text="jurnal?.sumber_transaksi"></p></div>
+                        <div><p class="text-sm text-base-content/50">Tanggal</p><p class="text-lg font-bold" x-text="formatTanggal(jurnal?.tanggal)"></p></div>
+                        <div><p class="text-sm text-base-content/50">Sumber Transaksi</p><p class="text-lg font-bold" x-text="labelKode(jurnal?.sumber_transaksi)"></p></div>
                         <div><p class="text-sm text-base-content/50">Reff ID</p><p class="text-lg font-bold" x-text="jurnal?.reff_id ?? '-'"></p></div>
                     </div>
                     <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -221,8 +193,7 @@
         document.addEventListener('alpine:init', () => {
             Alpine.data('jurnalDataTable', (config) => {
                 const base = window.wmsDataTable(config);
-                return {
-                    ...base,
+                return window.wmsExtend(base, {
                     jurnal: null,
                     async openShow(id, dialogEl) {
                         try {
@@ -241,9 +212,20 @@
                             const data = await response.json().catch(() => ({}));
                             if (!response.ok) { window.AppAlert.error(data.message || 'Gagal memproses keputusan.'); return; }
                             window.AppAlert.success(data.message || 'Keputusan tersimpan.');
-                            this.reload();
+                            await this.fetchData();
                         } catch (error) {
                             window.AppAlert.error('Gagal memproses keputusan.');
+                        }
+                    },
+                    async hapusJurnal(id) {
+                        try {
+                            const response = await fetch(`{{ url('jurnal') }}/${id}`, { method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } });
+                            const data = await response.json().catch(() => ({}));
+                            if (!response.ok) { window.AppAlert.ajaxError(data); return; }
+                            window.AppAlert.auto(data);
+                            await this.fetchData();
+                        } catch (error) {
+                            window.AppAlert.error('Gagal menghapus data.');
                         }
                     },
                     async postJurnal(id) {
@@ -268,7 +250,7 @@
                             window.AppAlert.error('Gagal membalik jurnal.');
                         }
                     },
-                };
+                });
             });
         });
     </script>

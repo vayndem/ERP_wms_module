@@ -38,7 +38,7 @@
                     </div>
                     <div class="form-control">
                         <label class="label"><span class="label-text">Kurs</span></label>
-                        <input type="number" step="0.0001" name="kurs" required class="input input-bordered input-sm">
+                        <input type="number" data-money-input data-decimals="4" step="0.0001" name="kurs" required class="input input-bordered input-sm">
                     </div>
                     <div class="form-control">
                         <label class="label"><span class="label-text">Sumber</span></label>
@@ -113,12 +113,12 @@
                                     <td class="text-end">
                                         {{ $baris['kurs_baru'] === null ? '-' : number_format($baris['kurs_baru'], 2, ',', '.') }}
                                     </td>
-                                    <td class="text-end">{{ number_format($baris['nilai_lama'], 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ \App\Support\Rupiah::angka($baris['nilai_lama']) }}</td>
                                     <td class="text-end">
-                                        {{ $baris['nilai_baru'] === null ? '-' : number_format($baris['nilai_baru'], 0, ',', '.') }}
+                                        {{ $baris['nilai_baru'] === null ? '-' : \App\Support\Rupiah::angka($baris['nilai_baru']) }}
                                     </td>
                                     <td class="text-end {{ ($baris['selisih'] ?? 0) > 0 ? 'text-error' : 'text-success' }}">
-                                        {{ $baris['selisih'] === null ? $baris['catatan'] : number_format($baris['selisih'], 0, ',', '.') }}
+                                        {{ $baris['selisih'] === null ? $baris['catatan'] : \App\Support\Rupiah::angka($baris['selisih']) }}
                                     </td>
                                 </tr>
                             @empty
@@ -133,7 +133,7 @@
                             <tfoot>
                                 <tr class="font-semibold">
                                     <td colspan="7">Total selisih</td>
-                                    <td class="text-end">{{ number_format($hasil['total_selisih'], 0, ',', '.') }}</td>
+                                    <td class="text-end">{{ \App\Support\Rupiah::angka($hasil['total_selisih']) }}</td>
                                 </tr>
                             </tfoot>
                         @endif
@@ -167,7 +167,7 @@
                                 <td class="text-end">{{ number_format($baris->kurs_lama, 2, ',', '.') }}</td>
                                 <td class="text-end">{{ number_format($baris->kurs_baru, 2, ',', '.') }}</td>
                                 <td class="text-end {{ $baris->selisih > 0 ? 'text-error' : 'text-success' }}">
-                                    {{ number_format($baris->selisih, 0, ',', '.') }}
+                                    {{ \App\Support\Rupiah::angka($baris->selisih) }}
                                 </td>
                             </tr>
                         @empty

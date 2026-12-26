@@ -15,7 +15,7 @@
                     </div>
                     <div class="form-control">
                         <label class="label"><span class="label-text font-semibold">Tanggal Jurnal <span class="text-error">*</span></span></label>
-                        <input type="date" class="input input-bordered" name="tanggal" value="{{ date('Y-m-d') }}" required>
+                        <input type="date" class="input input-bordered" name="tanggal" max="{{ now()->toDateString() }}" value="{{ date('Y-m-d') }}" required>
                     </div>
                     <div class="form-control">
                         <label class="label"><span class="label-text font-semibold">Sumber Transaksi</span></label>
@@ -35,12 +35,14 @@
                     <div class="flex flex-col gap-2">
                         @foreach ([0, 1] as $i)
                             <div class="grid grid-cols-1 gap-2 md:grid-cols-11">
-                                <select class="select select-bordered md:col-span-5" data-app-picker data-placeholder="Cari kode atau nama akun..." name="details[{{ $i }}][coa_id]" required>
-                                    <option value="">Pilih akun</option>
-                                    @foreach ($coas as $coa)
-                                        <option value="{{ $coa->id }}">{{ $coa->kode_akun }} — {{ $coa->nama_akun }}</option>
-                                    @endforeach
-                                </select>
+                                <div class="min-w-0 md:col-span-5">
+                                    <select class="select select-bordered" data-app-picker data-placeholder="Cari kode atau nama akun..." name="details[{{ $i }}][coa_id]" required>
+                                        <option value="">Pilih akun</option>
+                                        @foreach ($coas as $coa)
+                                            <option value="{{ $coa->id }}">{{ $coa->kode_akun }} — {{ $coa->nama_akun }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
                                 <input class="input input-bordered text-end md:col-span-3" type="number" min="0" step="0.01" name="details[{{ $i }}][debit]" value="{{ $i === 0 ? '' : 0 }}" data-money-input placeholder="Debit">
                                 <input class="input input-bordered text-end md:col-span-3" type="number" min="0" step="0.01" name="details[{{ $i }}][kredit]" value="{{ $i === 1 ? '' : 0 }}" data-money-input placeholder="Kredit">
                             </div>
