@@ -5,15 +5,15 @@
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h3 class="text-2xl font-bold">Kartu Skor Supplier</h3>
-                <p class="text-base-content/60">Kecepatan kirim, nilai belanja, dan kualitas barang per supplier, dihitung dari penerimaan yang sudah diposting.</p>
+                <p class="text-base-content/60">Kecepatan kirim, nilai belanja, dan kualitas barang per supplier, dihitung dari penerimaan yang sudah diposting. Nilai tanpa PPN.</p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('supplier-scorecard.pdf', ['from' => $data['from']->format('Y-m-d'), 'to' => $data['to']->format('Y-m-d'), 'target_lead_time' => $data['target_lead_time']]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
-                    <i class="fa-solid fa-file-pdf"></i> PDF
-                </a>
-                <a href="{{ route('supplier-scorecard.excel', ['from' => $data['from']->format('Y-m-d'), 'to' => $data['to']->format('Y-m-d'), 'target_lead_time' => $data['target_lead_time']]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
-                    <i class="fa-solid fa-file-excel"></i> Excel
-                </a>
+                <div class="wms-ekspor">
+                    <a aria-label="Unduh PDF" href="{{ route('supplier-scorecard.pdf', ['from' => $data['from']->format('Y-m-d'), 'to' => $data['to']->format('Y-m-d'), 'target_lead_time' => $data['target_lead_time']]) }}" target="_blank" rel="noopener" class="btn btn-error btn-sm">
+                        <i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                    <a aria-label="Unduh Excel" href="{{ route('supplier-scorecard.excel', ['from' => $data['from']->format('Y-m-d'), 'to' => $data['to']->format('Y-m-d'), 'target_lead_time' => $data['target_lead_time']]) }}" target="_blank" rel="noopener" class="btn btn-success btn-sm">
+                        <i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                </div>
             </div>
         </div>
 
@@ -35,11 +35,11 @@
             </form>
 
             @php
-                $rupiah = fn ($nilai) => 'Rp ' . number_format($nilai, 0, ',', '.');
+                $rupiah = fn ($nilai) => \App\Support\Rupiah::tampil($nilai);
             @endphp
 
             <div class="overflow-x-auto p-4">
-                <table class="table table-sm">
+                <table class="table table-sm tabel-tumpuk">
                     <thead>
                         <tr>
                             <th>Supplier</th>
@@ -56,21 +56,21 @@
                     <tbody>
                         @forelse ($data['baris'] as $row)
                             <tr>
-                                <td class="font-medium">{{ $row['supplier'] }}</td>
-                                <td class="text-end">{{ $row['penerimaan'] }}</td>
-                                <td class="text-end">{{ $row['lead_time_rata'] === null ? '-' : number_format($row['lead_time_rata'], 1, ',', '.') . ' hari' }}</td>
-                                <td class="text-end">{{ $row['lead_time_tercepat'] === null ? '-' : $row['lead_time_tercepat'] . ' &ndash; ' . $row['lead_time_terlama'] }}</td>
-                                <td class="text-end">
+                                <td data-label="Supplier" class="font-medium">{{ $row['supplier'] }}</td>
+                                <td data-label="Penerimaan" class="text-end">{{ $row['penerimaan'] }}</td>
+                                <td data-label="Lead Time Rata" class="text-end">{{ $row['lead_time_rata'] === null ? '-' : number_format($row['lead_time_rata'], 1, ',', '.') . ' hari' }}</td>
+                                <td data-label="Tercepat - Terlama" class="text-end">{{ $row['lead_time_tercepat'] === null ? '-' : $row['lead_time_tercepat'] . ' &ndash; ' . $row['lead_time_terlama'] }}</td>
+                                <td data-label="Dalam Target" class="text-end">
                                     @if ($row['ketepatan'] === null)
                                         <span class="text-base-content/40">-</span>
                                     @else
                                         <span class="badge {{ $row['ketepatan'] >= 90 ? 'badge-success' : ($row['ketepatan'] >= 70 ? 'badge-warning' : 'badge-error') }}">{{ number_format($row['ketepatan'], 1, ',', '.') }}%</span>
                                     @endif
                                 </td>
-                                <td class="text-end">{{ $rupiah($row['nilai_pembelian']) }}</td>
-                                <td class="text-end">{{ $rupiah($row['nilai_retur']) }}</td>
-                                <td class="text-end {{ $row['rasio_retur'] > 0 ? 'text-error' : '' }}">{{ $row['rasio_retur'] === null ? '-' : number_format($row['rasio_retur'], 2, ',', '.') . '%' }}</td>
-                                <td class="text-end">
+                                <td data-label="Nilai Pembelian" class="text-end">{{ $rupiah($row['nilai_pembelian']) }}</td>
+                                <td data-label="Nilai Retur" class="text-end">{{ $rupiah($row['nilai_retur']) }}</td>
+                                <td data-label="Rasio Retur" class="text-end {{ $row['rasio_retur'] > 0 ? 'text-error' : '' }}">{{ $row['rasio_retur'] === null ? '-' : number_format($row['rasio_retur'], 2, ',', '.') . '%' }}</td>
+                                <td data-label="Rasio Reject QC" class="text-end">
                                     @if ($row['rasio_reject'] === null)
                                         <span class="badge badge-ghost badge-sm">belum ada data</span>
                                     @else
@@ -83,13 +83,13 @@
                         @endforelse
                     </tbody>
                     <tfoot>
-                        <tr class="bg-base-200/40 font-bold">
+                        <tr class="bg-base-200/40 font-bold max-md:!block">
                             <td>TOTAL</td>
-                            <td class="text-end">{{ $data['total_penerimaan'] }}</td>
-                            <td colspan="3"></td>
-                            <td class="text-end">{{ $rupiah($data['total_nilai_pembelian']) }}</td>
-                            <td class="text-end">{{ $rupiah($data['total_nilai_retur']) }}</td>
-                            <td colspan="2"></td>
+                            <td data-label="Penerimaan" class="text-end">{{ $data['total_penerimaan'] }}</td>
+                            <td colspan="3" class="max-md:!hidden"></td>
+                            <td data-label="Nilai Pembelian" class="text-end">{{ $rupiah($data['total_nilai_pembelian']) }}</td>
+                            <td data-label="Nilai Retur" class="text-end">{{ $rupiah($data['total_nilai_retur']) }}</td>
+                            <td colspan="2" class="max-md:!hidden"></td>
                         </tr>
                     </tfoot>
                 </table>

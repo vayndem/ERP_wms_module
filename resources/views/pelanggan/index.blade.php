@@ -31,47 +31,60 @@
             </form>
 
             <div class="overflow-x-auto p-4">
-                <table class="table table-sm">
+                <table class="table table-sm tabel-tumpuk">
                     <thead>
                         <tr>
-                            <th>Kode</th><th>Nama</th><th>NPWP</th><th>Kontak</th>
-                            <th class="text-end">Termin</th><th class="text-end">Plafon</th>
-                            <th class="text-end">Piutang Berjalan</th><th class="text-end">Eksposur</th>
-                            <th class="text-end">Sisa Plafon</th><th>Status</th><th class="text-end">Aksi</th>
+                            <th>Pelanggan</th><th class="text-end">Termin</th><th class="text-end">Plafon</th>
+                            <th class="text-end">Eksposur (termasuk PPN)</th>
+                            <th class="text-end">Sisa Plafon</th><th class="text-end">Saldo Pelanggan</th><th>Status</th><th class="text-end">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($pelanggan as $baris)
+                            @php $hitung = $eksposur[$baris->id]; @endphp
                             <tr>
-                                <td class="font-mono text-xs">{{ $baris->kode }}</td>
-                                <td class="font-medium">{{ $baris->nama }}</td>
-                                <td class="text-xs">{{ $baris->npwp ?: '-' }}</td>
-                                <td class="text-xs">{{ $baris->telp ?: '-' }}<br>{{ $baris->email }}</td>
-                                <td class="text-end">{{ $baris->termin_hari }} hari</td>
-                                <td class="text-end">Rp {{ number_format($baris->plafon_kredit, 0, ',', '.') }}</td>
-                                <td class="text-end">Rp {{ number_format(round((float) ($piutangBerjalan[$baris->id] ?? 0), 2), 0, ',', '.') }}</td>
-                                @php($hitung = $eksposur[$baris->id])
-                                <td class="text-end">Rp {{ number_format($hitung['total'], 0, ',', '.') }}</td>
-                                <td class="text-end {{ $hitung['sisa_plafon'] !== null && $hitung['sisa_plafon'] < 0 ? 'text-error font-semibold' : '' }}">
+                                <td data-label="Pelanggan">
+                                    <div class="min-w-0">
+                                        <span class="font-medium">{{ $baris->nama }}</span>
+                                        <span class="block font-mono text-xs">{{ $baris->kode }}</span>
+                                        <span class="block text-xs text-base-content/70">NPWP {{ $baris->npwp ?: '-' }}</span>
+                                        <span class="block break-words text-xs text-base-content/70">{{ $baris->telp ?: '-' }} {{ $baris->email }}</span>
+                                    </div>
+                                </td>
+                                <td data-label="Termin" class="whitespace-nowrap text-end">{{ $baris->termin_hari }} hari</td>
+                                <td data-label="Plafon" class="whitespace-nowrap text-end"><x-angka :n="$baris->plafon_kredit" /></td>
+                                <td data-label="Eksposur" class="text-end">
+                                    <div class="min-w-0">
+                                        @foreach (['piutang' => 'Piutang', 'terkirim_belum_faktur' => 'Terkirim belum faktur', 'dipesan_belum_kirim' => 'Dipesan belum kirim'] as $kunci => $label)
+                                            <span class="block text-xs text-base-content/70">{{ $label }} <span class="whitespace-nowrap"><x-angka :n="$hitung[$kunci]" /></span></span>
+                                        @endforeach
+                                        <span class="block whitespace-nowrap font-bold"><x-angka :n="$hitung['total']" /></span>
+                                    </div>
+                                </td>
+                                <td data-label="Sisa Plafon" class="whitespace-nowrap text-end {{ $hitung['sisa_plafon'] !== null && $hitung['sisa_plafon'] < 0 ? 'text-error font-semibold' : '' }}">
                                     @if ($hitung['tanpa_batas'])
-                                        <span class="text-base-content/50">tanpa batas</span>
+                                        <span class="text-base-content/70">tanpa batas</span>
                                     @else
-                                        Rp {{ number_format($hitung['sisa_plafon'], 0, ',', '.') }}
+                                        <x-angka :n="$hitung['sisa_plafon']" />
                                     @endif
                                 </td>
-                                <td>
+                                <td data-label="Saldo Pelanggan" class="whitespace-nowrap text-end"><x-angka :n="(float) ($saldoPelanggan[$baris->id] ?? 0)" /></td>
+                                <td data-label="Status">
                                     <span class="badge {{ $baris->is_active ? 'badge-success' : 'badge-ghost' }}">{{ $baris->is_active ? 'Aktif' : 'Nonaktif' }}</span>
                                 </td>
-                                <td class="text-end">
+                                <td data-label="Aksi" class="text-end">
                                     @can('update', $baris)
-                                        <a href="{{ route('pelanggan.edit', $baris) }}" class="btn btn-ghost btn-xs">Ubah</a>
+                                        <a href="{{ route('pelanggan.edit', $baris) }}" class="btn btn-ghost btn-xs wms-ikon" data-tip="Ubah" aria-label="Ubah {{ $baris->nama }}"><i class="ri-pencil-line" aria-hidden="true"></i></a>
                                     @endcan
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="11" class="py-6 text-center text-base-content/50">Belum ada pelanggan.</td></tr>
+                            <tr><td colspan="8" class="py-6 text-center text-base-content/50">Belum ada pelanggan.</td></tr>
                         @endforelse
                     </tbody>
+                    @isset($totalSaldoPelanggan)
+                        <tfoot><tr><td colspan="5" class="text-end font-bold max-md:!hidden">Saldo semua pelanggan</td><td data-label="Saldo semua pelanggan" class="whitespace-nowrap text-end font-bold"><x-angka :n="$totalSaldoPelanggan" /></td><td colspan="2" class="max-md:!hidden"></td></tr></tfoot>
+                    @endisset
                 </table>
             </div>
             <div class="px-4 pb-4">{{ $pelanggan->links() }}</div>

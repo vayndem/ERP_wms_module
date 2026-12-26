@@ -1,12 +1,12 @@
 @extends('layouts.app')
 @section('content')
     <div class="content-page">
-        <div class="mb-4 flex items-center justify-between">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h3 class="text-2xl font-bold">Pesanan Jasa (PO Jasa)</h3>
                 <p class="text-base-content/60">PO jasa selalu terpisah dari PO barang.</p>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
                 @can('viewAny', App\Models\KategoriJasa::class)
                     <a href="{{ route('kategori-jasa.index') }}" class="btn btn-outline btn-primary">Kategori & COA</a>
                 @endcan
@@ -21,8 +21,10 @@
                             <option value="{{ $size }}" @selected((string) request('per_page', 10) === (string) $size)>{{ $size === 'all' ? 'Semua' : $size }} data</option>
                         @endforeach
                     </select>
-                    <a class="btn btn-error" href="{{ route('pesanan-jasa.report.pdf', request()->query()) }}"><i class="fa-solid fa-file-pdf"></i> PDF</a>
-                    <a class="btn btn-success" href="{{ route('pesanan-jasa.report.excel', request()->query()) }}"><i class="fa-solid fa-file-excel"></i> Excel</a>
+                    <div class="wms-ekspor">
+                        <a aria-label="Unduh PDF" class="btn btn-error" href="{{ route('pesanan-jasa.report.pdf', request()->query()) }}"><i class="fa-solid fa-file-pdf"></i> <span class="wms-teks">PDF</span></a>
+                        <a aria-label="Unduh Excel" class="btn btn-success" href="{{ route('pesanan-jasa.report.excel', request()->query()) }}"><i class="fa-solid fa-file-excel"></i> <span class="wms-teks">Excel</span></a>
+                    </div>
                     <input name="q" value="{{ request('q') }}" onchange="this.form.submit()" class="input input-bordered max-w-xs" placeholder="Cari PO/supplier...">
                 </form>
             </div>
@@ -41,10 +43,10 @@
                         @forelse($orders as $po)
                             <tr>
                                 <td class="font-semibold">{{ $po->no_po }}</td>
-                                <td>{{ $po->tanggal }}</td>
+                                <td>{{ \Illuminate\Support\Carbon::parse($po->tanggal)->format('d/m/Y') }}</td>
                                 <td>{{ $po->supplier->nama }}</td>
-                                <td class="text-end">Rp {{ number_format($po->service_details_sum_subtotal, 0, ',', '.') }}</td>
-                                <td class="text-end"><a class="btn btn-outline btn-primary btn-sm" href="{{ route('pesanan-jasa.show', $po) }}">Detail</a></td>
+                                <td class="text-end"><x-angka :n="$po->service_details_sum_subtotal" /></td>
+                                <td class="text-end"><a class="btn btn-outline btn-primary btn-sm wms-ikon" href="{{ route('pesanan-jasa.show', $po) }}" data-tip="Detail" aria-label="Detail"><i class="ri-eye-line" aria-hidden="true"></i></a></td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="py-4 text-center text-base-content/50">Belum ada PO jasa.</td></tr>

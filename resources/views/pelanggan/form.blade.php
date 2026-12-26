@@ -45,7 +45,7 @@
                 </div>
                 <div class="form-control">
                     <label class="label"><span class="label-text">Plafon Kredit</span></label>
-                    <input type="number" step="0.01" min="0" name="plafon_kredit" value="{{ old('plafon_kredit', $pelanggan->plafon_kredit ?? 0) }}" class="input input-bordered input-sm">
+                    <input type="number" step="0.01" min="0" name="plafon_kredit" value="{{ old('plafon_kredit', $pelanggan->plafon_kredit ?? 0) }}" data-money-input class="input input-bordered input-sm">
                 </div>
                 <div class="form-control md:col-span-2">
                     <label class="label"><span class="label-text">Alamat</span></label>

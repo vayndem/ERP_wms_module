@@ -9,7 +9,7 @@
             </div>
             <div class="rounded-lg border border-base-300 px-4 py-2 text-end">
                 <div class="text-xs uppercase text-base-content/60">Total Piutang Berjalan</div>
-                <div class="text-xl font-bold">Rp {{ number_format($totalPiutang, 0, ',', '.') }}</div>
+                <div class="text-xl font-bold"><x-angka :n="$totalPiutang" /></div>
             </div>
         </div>
         @if (session('success'))
@@ -38,7 +38,7 @@
 
             <div class="overflow-x-auto p-4">
                 <table class="table table-sm">
-                    <thead><tr><th>Nomor</th><th>Tanggal</th><th>Jatuh Tempo</th><th>Pelanggan</th><th class="text-end">Total</th><th class="text-end">Sisa</th><th>Status</th></tr></thead>
+                    <thead><tr><th>Nomor</th><th>Tanggal</th><th>Jatuh Tempo</th><th>Pelanggan</th><th class="text-end">Total (sesudah retur)</th><th class="text-end">Sisa</th><th>Status</th></tr></thead>
                     <tbody>
                         @forelse ($faktur as $baris)
                             <tr>
@@ -51,9 +51,11 @@
                                     @endif
                                 </td>
                                 <td>{{ $baris->pelanggan?->nama }}</td>
-                                <td class="text-end">Rp {{ number_format($baris->grand_total, 0, ',', '.') }}</td>
-                                <td class="text-end font-semibold">Rp {{ number_format($baris->sisa_tagihan, 0, ',', '.') }}</td>
-                                <td><span class="badge {{ $baris->status === 'PAID' ? 'badge-success' : ($baris->status === 'DRAFT' ? 'badge-ghost' : 'badge-warning') }}">{{ $baris->status }}</span></td>
+                                <td class="text-end"><x-angka :n="$baris->grand_total" /></td>
+                                <td class="text-end font-semibold"><x-angka :n="$baris->sisa_tagihan" /></td>
+                                <td><span class="badge {{ $baris->status === 'PAID' ? 'badge-success' : ($baris->status === 'DRAFT' ? 'badge-ghost' : 'badge-warning') }}">{{ $baris->status === 'POSTED' ? 'Belum dibayar' : (require resource_path('label-kode.php'))[$baris->status] ?? $baris->status }}</span>
+                                    @include('partials.status-nomor-pajak', ['status' => $baris->status_nomor_pajak])
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="7" class="py-6 text-center text-base-content/50">Belum ada faktur penjualan.</td></tr>

@@ -54,7 +54,7 @@
                 </div>
                 <div class="form-control">
                     <label class="label"><span class="label-text">Tarif PPN (%)</span></label>
-                    <input type="number" step="0.01" name="tarif_ppn" value="{{ old('tarif_ppn', 11) }}" class="input input-bordered input-sm">
+                    <input type="number" data-money-input data-quantity step="0.01" name="tarif_ppn" value="{{ old('tarif_ppn', 11) }}" class="input input-bordered input-sm">
                 </div>
                 <div class="form-control">
                     <label class="label cursor-pointer justify-start gap-3">
@@ -89,17 +89,17 @@
                                         @endforeach
                                     </select>
                                 </td>
-                                <td><input type="number" step="0.000001" min="0.000001" :name="`details[${i}][jumlah]`" x-model="row.jumlah" required class="input input-bordered input-sm w-full"></td>
-                                <td><input type="number" step="0.01" min="0" :name="`details[${i}][harga_satuan]`" x-model="row.harga_satuan" required class="input input-bordered input-sm w-full"></td>
+                                <td><input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" min="0.000001" :name="`details[${i}][jumlah]`" x-model="row.jumlah" required class="input input-bordered input-sm w-full"></td>
+                                <td><input type="number" step="0.01" min="0" :name="`details[${i}][harga_satuan]`" x-model="row.harga_satuan" required data-money-input class="input input-bordered input-sm w-full"></td>
                                 <td><input type="text" :name="`details[${i}][satuan]`" x-model="row.satuan" class="input input-bordered input-sm w-full"></td>
-                                <td><button type="button" class="btn btn-ghost btn-xs" @click="baris.length > 1 && baris.splice(i, 1)">&times;</button></td>
+                                <td><button type="button" class="btn btn-ghost btn-xs wms-ikon" @click="baris.length > 1 && baris.splice(i, 1)" data-tip="Hapus" aria-label="Hapus"><i class="ri-delete-bin-line" aria-hidden="true"></i></button></td>
                             </tr>
                         </template>
                     </tbody>
                 </table>
             </div>
 
-            <div class="mt-3 flex gap-2">
+            <div class="mt-3 flex flex-wrap gap-2">
                 <button type="button" class="btn btn-ghost btn-sm" @click="baris.push({ bahan_id: '', jumlah: 1, harga_satuan: 0, satuan: '' })">
                     <i class="fa-solid fa-plus"></i> Tambah Baris
                 </button>

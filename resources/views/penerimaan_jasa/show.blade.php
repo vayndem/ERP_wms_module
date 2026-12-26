@@ -11,12 +11,12 @@
             }
         },
     }">
-        <div class="mb-4 flex items-center justify-between">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h3 class="text-2xl font-bold">{{ $bap->id_lpb }}</h3>
                 <p class="text-base-content/60">{{ $bap->pembelian->supplier->nama }} · PO {{ $bap->no_po }}</p>
             </div>
-            <span class="badge badge-lg {{ $bap->status === \App\Models\PenerimaanBarang::CANCELLED ? 'badge-error' : ($bap->invoiceReceipts->isNotEmpty() ? 'badge-success' : 'badge-warning') }}">
+            <span class="badge badge-lg h-auto whitespace-normal py-1 text-center {{ $bap->status === \App\Models\PenerimaanBarang::CANCELLED ? 'badge-error' : ($bap->invoiceReceipts->isNotEmpty() ? 'badge-success' : 'badge-warning') }}">
                 {{ $bap->status === \App\Models\PenerimaanBarang::CANCELLED ? 'Dibatalkan' : ($bap->invoiceReceipts->isNotEmpty() ? 'SELESAI · SUDAH INVOICE' : 'SEDANG DIKERJAKAN') }}
             </span>
         </div>
@@ -51,7 +51,7 @@
                                     @endif
                                 </td>
                                 @if ($financial)
-                                    <td class="text-end">Rp {{ number_format($d->amount, 0, ',', '.') }}</td>
+                                    <td class="text-end"><x-angka :n="$d->amount" /></td>
                                 @endif
                             </tr>
                         @endforeach
@@ -60,14 +60,16 @@
             </div>
         </div>
         @can('cancel', $bap)
-            <form method="post" action="{{ route('penerimaan-jasa.cancel', $bap) }}" class="card mt-4 border border-base-300 bg-base-100 p-4 shadow-sm" @submit="confirmCancel($event)">
-                @csrf
-                <label class="label"><span class="label-text font-semibold">Alasan Pembatalan</span></label>
-                <div class="join">
-                    <input required name="reason" class="input input-bordered join-item flex-1">
-                    <button class="btn btn-error join-item">Batalkan Penerimaan Jasa</button>
-                </div>
-            </form>
+            @if ($bap->status === \App\Models\PenerimaanBarang::POSTED && $bap->invoiceReceipts->isEmpty())
+                <form method="post" action="{{ route('penerimaan-jasa.cancel', $bap) }}" class="card mt-4 border border-base-300 bg-base-100 p-4 shadow-sm" @submit="confirmCancel($event)">
+                    @csrf
+                    <label class="label"><span class="label-text font-semibold">Alasan Pembatalan</span></label>
+                    <div class="join">
+                        <input required name="reason" class="input input-bordered join-item flex-1">
+                        <button class="btn btn-error join-item">Batalkan Penerimaan Jasa</button>
+                    </div>
+                </form>
+            @endif
         @endcan
     </div>
 @endsection
