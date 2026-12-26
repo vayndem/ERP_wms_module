@@ -1,6 +1,6 @@
 # Akuntansi dan jurnal
 
-Bagaimana dokumen bisnis menjadi jurnal, mengapa laporan harus membaca status `REVERSED`, dan apa arti delapan invarian rekonsiliasi.
+Bagaimana dokumen bisnis menjadi jurnal, mengapa laporan harus membaca status `REVERSED`, dan apa arti sebelas invarian rekonsiliasi.
 
 Persediaan perpetual: setiap pergerakan stok memposting jurnal saat itu juga. Itu ciri yang membuat sistem ini ERP, dan sekaligus alasan stok, layer FIFO, hutang, piutang, dan buku besar harus bergerak dalam satu transaksi database.
 
@@ -50,24 +50,47 @@ Dua jebakan COA (trap 4 di `CLAUDE.md`):
 
 Akun penting yang dirujuk di dokumen lain: 1303 Barang Dalam Proses Produksi, 1304 Persediaan Dalam Perjalanan, 2109 Hutang PPN Keluaran, 2111 Biaya Masih Harus Dibayar, 2112 Uang Muka Pelanggan, 5203/5204 serapan tenaga kerja dan overhead, 5308 Kerugian Pembatalan Produksi, 4204 dan 5303 laba/rugi selisih kurs. Rinciannya lewat `AccountingSetting` dan seeder; jangan menyalin kode akun dari dokumen ini tanpa memeriksa.
 
-## Delapan invarian rekonsiliasi
+## Sebelas invarian rekonsiliasi
 
-`AccountingReconciliationService::checks()` mengembalikan delapan pemeriksaan (diverifikasi di kode 2026-11-20). Satu invarian merah berarti dua pandangan atas fakta yang sama sudah berbeda; ia tidak memperbaiki apa pun, hanya membuka mata.
+`AccountingReconciliationService::checks()` mengembalikan sebelas pemeriksaan (diverifikasi di kode 2026-12-26). Satu invarian merah berarti dua pandangan atas fakta yang sama sudah berbeda; ia tidak memperbaiki apa pun, hanya membuka mata.
 
 | Kunci | Membandingkan | Arti bila merah |
 |---|---|---|
 | `stock` | `bahans.stok_onhand` vs jumlah sisa layer per bahan | master dan layer berbeda; kemungkinan pergerakan stok yang tidak lewat `StokGudangService` |
 | `journal` | `total_debit` vs `total_kredit` pada header jurnal `POSTED`/`REVERSED` | jurnal tak seimbang. Membaca kolom header, bukan jumlah detail (ALG-007) |
 | `invoice` | `sisa_tagihan` faktur pembelian vs `grand_total` dikurangi pembayaran | pembayaran tidak tersinkron |
-| `grni` | nilai LPB yang belum ditagih vs saldo akun clearing GRNI | LPB atau faktur diposting tanpa jurnal pasangannya, atau pembulatan menumpuk (ALG-008) |
+| `grni` | nilai LPB yang belum ditagih (tanpa LPB yang sudah dibalik, dikurangi retur sebelum faktur) vs saldo akun clearing GRNI | LPB atau faktur diposting tanpa jurnal pasangannya, atau pembulatan menumpuk (ALG-008) |
 | `ap` | sisa tagihan + akumulasi revaluasi kurs vs saldo Hutang Usaha | hutang di GL berbeda dari subledger faktur |
 | `ar` | `sisa_tagihan` faktur penjualan `POSTED`/`PARTIALLY_PAID` vs saldo Piutang Usaha | sisi jual diawasi sama seperti sisi beli; ditambah 2026-09-18 karena set sebelumnya asimetris |
-| `transit` | saldo 1304 vs nilai layer `IN_TRANSIT` plus nilai selisih transfer yang belum diselesaikan | transfer dua fase tidak seimbang. Selisih kurang terima sengaja tetap di 1304 |
+| `transit` | saldo 1304 vs nilai layer `IN_TRANSIT` plus nilai selisih transfer yang belum dibebankan | transfer dua fase tidak seimbang. Selisih kurang terima tetap di 1304 sampai Accounting Manager menyetujui pembebanannya |
 | `wip` | saldo GL 1303 vs jumlah WIP perintah kerja berjalan | biaya diserap tanpa baris subledger, atau pembulatan melepas WIP kurang |
+| `stok_gudang` | stok tiap gudang per bahan vs jumlah sisa layer di gudang itu (tanpa `IN_TRANSIT`) | pergerakan memotong gudang atau layer yang salah |
+| `jurnal_dokumen` | setiap jurnal otomatis vs dokumen sumbernya | jurnal tertinggal tanpa dokumen |
+| `saldo_pelanggan` | jumlah sisa saldo pelanggan vs akun uang muka pelanggan (2112) | saldo dibuat atau dipakai tanpa jurnal pasangannya, atau jurnal manual ke 2112 |
 
 Aturan untuk subledger baru: bila sebuah dokumen bisa menumpuk saldo neraca, beri ia invarian **saat membangunnya**, bukan sesudahnya. Satu hal yang belum ada: pembanding nilai layer vs saldo GL persediaan sebagai invarian terjadwal; padanannya hanya di halaman rekonsiliasi gudang (ALG-012).
 
 `php artisan wms:periksa-invarian` berjalan 06:30 dan mengembalikan kode keluar non-nol saat ada yang merah, sehingga bisa dipakai di CI atau monitor.
+
+## PPN retur, saldo pelanggan, diskon susulan
+
+| Kejadian | Jurnal | Sumber |
+|---|---|---|
+| Retur jual, barang kembali | D Retur Penjualan / K Piutang, lalu Saldo Pelanggan untuk kelebihannya; D Persediaan / K HPP | `RETUR_PENJUALAN` |
+| Nota retur jual disetujui | D PPN Keluaran / K Piutang atau Saldo Pelanggan | `NOTA_RETUR_PENJUALAN` |
+| Retur beli, barang keluar | Sudah difakturkan: D Hutang/Uang Muka Supplier (nilai bersih sisa faktur), D Diskon Pembelian (harga pemasok dikurangi nilai bersih). Belum: D GRNI (harga pemasok). K Persediaan (nilai lapisan); selisih lapisan terhadap harga pemasok ke Biaya Ongkir | `RETUR_PEMBELIAN` |
+| Nota retur beli disetujui | D Hutang/Uang Muka Supplier / K PPN Masukan | `NOTA_RETUR_PEMBELIAN` |
+| Diskon susulan | D Hutang/Uang Muka Supplier (dan PPh 23 Dibayar di Muka) / K Diskon Pembelian (dan PPN Masukan bila Faktur Pajak pengganti) | `NOTA_DISKON_PEMBELIAN` |
+
+Nilai retur beli atas faktur dihitung `NilaiReturPembelian` dari sisa faktur (sesudah diskon faktur, nota diskon disetujui, dan retur sebelumnya), proporsional terhadap harga pemasok, sehingga retur terakhir mengambil seluruh sisa. Faktur yang sudah punya retur ber-PPN menolak persetujuan nota diskon berjenis Faktur Pajak pengganti; koreksi SPT masa retur belum dibuat di sistem.
+
+Nota diskon yang sudah disetujui dibatalkan lewat `nota-diskon-pembelian/{nota}/balik` (hanya Accounting Manager, alasan wajib): jurnal pembalik bertanggal hari ini, hutang dikembalikan, uang muka di-VOID, status `BATAL`, tercatat di `wms_pembalikan_dokumen`. Ditolak bila uang muka sudah dipakai, ada retur atau pembayaran berpotongan PPh sesudahnya, atau periode hari ini terkunci.
+
+Rincian total faktur beli (layar, ekspor, grafik pemasok) berasal dari satu tempat, `RincianFakturPembelian`. Petugas gudang tidak menerima nilai uang dan pajak retur pembelian (`ReturPembelianPolicy::lihatNilai`).
+
+Sesudah mengunci baris, SUM/COUNT terkait juga harus dibaca dengan kunci (REPEATABLE READ). Urutan kunci stok: `bahans`, `stok_gudangs`, lapisan.
+
+`post()` menimpa jurnal bersumber dan reff sama, jadi tiap tahap wajib punya sumber sendiri.
 
 ## Period lock
 
@@ -92,3 +115,12 @@ Cakupan (keputusan user): jurnal manual, pembalikan terkendali, perubahan COA da
 - Gate pass: kustodi berpindah, kepemilikan tidak; tanpa jurnal.
 - Pinjaman vendor (loaner): tanpa jurnal, layer, atau aset.
 - BAP jasa: jurnal baru di faktur, bukan di penerimaan.
+
+## PPN impor, PPnBM, plafon, dan status PO
+
+- PPN impor tidak menambah hutang pemasok. Dicatat terpisah dari detail faktur (`PpnImporService`): debit PPN Impor, kredit kas atau bank, nomor PIB wajib, sumber jurnal `PPN_IMPOR`. Pembatalannya jurnal balik. Faktur dengan catatan PPN impor aktif tidak bisa dibatalkan.
+- PPnBM tidak dicatat: request menolak nilai di atas nol. Nilai lama tetap tersimpan dan tidak masuk total.
+- Eksposur plafon kredit termasuk PPN di ketiga komponennya (`PlafonKreditService`). `php artisan wms:periksa-plafon` mendaftar pelanggan yang melewati plafon.
+- Status PO dihitung saat dibaca (`PesananPembelian::sqlStatusPo`), kolom `status` tetap OPEN atau CLOSED.
+- Retur pembelian yang dibalik tetap tampil dua baris di PPN Masukan. Pembalikan di masa lain ditandai sebagai beda waktu. Nota retur yang sudah disetujui hanya bisa dibalik dengan konfirmasi pembatalan di Coretax.
+- Setiap tabel DataTables memakai `whitelist()`. Kolom nilai tidak boleh masuk daftar untuk peran yang tidak boleh melihatnya, karena pencarian dan urutan berjalan di database.

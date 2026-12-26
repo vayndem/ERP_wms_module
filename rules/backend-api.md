@@ -28,10 +28,12 @@ Where a note here conflicts with the code, the code wins and the note must be co
 
 **IMPORTANT: this is the mechanism behind the ban stated in `CLAUDE.md` section 2.**
 
-- A service signals a business rule violation by throwing `RuntimeException` with a message written for the end user (Indonesian, no SQL, no class names). The controller catches it and returns it: `back()->withErrors([...])` for page forms, `response()->json(['success' => false, 'message' => ...], 422)` for AJAX. A client-data problem is a client error (422), never a 500.
+- A service signals a business rule violation by throwing `App\Exceptions\AturanBisnis` with a message written for the end user (Indonesian, no SQL, no class names). It renders itself: `back()->withInput()->withErrors(['dokumen' => ...])` for page forms, `response()->json(['success' => false, 'message' => ...], 422)` for AJAX. A controller only catches it to use a different error key. Throw it inside the transaction so the work rolls back. A client-data problem is a client error (422), never a 500.
 - Guards that need no service use `abort(422, '...')` / `abort_if` / `abort_unless` with the same kind of message.
-- **There is no custom exception handler.** `bootstrap/app.php` `withExceptions()` only sets `dontFlash`. Every exception that is not a `RuntimeException` reaches Laravel's default handler, so the only thing keeping a stack trace or `SQLSTATE` text away from users is **`APP_DEBUG=false`** outside local development. `.env.example` ships `APP_DEBUG=true`; production must override it.
-- **Never put `$e->getMessage()` of a non-`RuntimeException` (a `QueryException`, a `PDOException`) into a response.** Catch it, log it, and answer with a message of your own.
+- `bootstrap/app.php` renders any uncaught `QueryException` as a generic message (JSON 500, or `back()->withErrors(['database' => ...])`), and `App\Exceptions\DokumenTerkunci` renders itself as 422. Every other error, including a plain `RuntimeException`, stays a 500 through Laravel's default handler, so **`APP_DEBUG=false`** outside local development still matters. `.env.example` ships `APP_DEBUG=true`; production must override it.
+- **Never put `$e->getMessage()` of a `QueryException` or `PDOException` into a response.** Do not throw or catch a bare `RuntimeException` for a business rule: `QueryException` extends it, so such a catch swallows database errors.
+- A status rule ("only a draft can be edited") lives in a model method (`bisaDiubah()` and friends), is re-checked on a locked row inside the transaction through `PenjagaDokumen::kunci()`, and the same method drives the per-row `can_*` flags in list JSON.
+- Money fields validate with `decimal:0,2`; dates without time are cast `date:Y-m-d`. Payment numbers are allocated by the server when the payment is saved.
 
 ## 3. Validation and authorization
 
@@ -46,7 +48,7 @@ Where a note here conflicts with the code, the code wins and the note must be co
 
 `users.type` is a foreign key into `user_roles`. Seven roles: `super_admin`(0), `purchasing`(1), `finance`(2), `warehouse`(3), `accounting`(4), `production`(5), `accounting_manager`(6, approves supplier invoices only). `User` exposes `isSuperAdmin()`, `isPurchasing()`, `isFinance()`, `isWarehouse()`, `isAccounting()`, `isProduction()`, `isAccountingManager()`, `isWarehouseOperator()`, plus `accessibleGudangIds($ability)` and `canAccessGudang($gudangId, $ability)`.
 
-The Production role is scoped to specific warehouses through `pembagian_gudangs` (`boleh_menerima`, `boleh_npk`, `boleh_transfer`, `boleh_opname`); Warehouse has every active warehouse. Controllers filter warehouse-scoped lists through `accessibleGudangIds()`. A newly created Warehouse user starts with zero warehouses.
+The Warehouse and Production roles are scoped to specific warehouses through `pembagian_gudangs` (`boleh_menerima`, `boleh_npk`, `boleh_transfer`, `boleh_opname`); Warehouse is scoped the same way; only Super Admin reaches every active warehouse. Only Super Admin assigns warehouses. Controllers filter warehouse-scoped lists through `accessibleGudangIds()`. A newly created Warehouse user starts with zero warehouses.
 
 Deactivated accounts: `is_active`, `deactivated_at`, `deactivated_by` are deliberately not in `$fillable` and are written with `forceFill()->save()` by `UserAccountService`. The `PastikanAkunAktif` middleware (appended to the `web` group) logs a deactivated user out mid-session.
 

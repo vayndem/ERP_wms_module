@@ -502,12 +502,42 @@ Suite saat ini mencakup:
 - ⚡ Jalankan `php artisan optimize` setelah konfigurasi production siap.
 - 🔒 Jangan commit `.env`, password, token, atau secret apa pun.
 
+PHP di server harus versi 8.2 sampai 8.4; `phpoffice/phpspreadsheet` menolak 8.5.
+
+### Urutan rilis
+
+1. Pastikan kode akun `1105` belum dipakai, atau namanya persis `PPh 23 Dibayar di Muka`. Kalau dipakai akun lain, bereskan dulu; migrasi akan menolak.
+2. `php artisan down`, lalu hentikan proses `queue:work` dan `schedule:work` (atau entri cron-nya).
+3. Cadangkan database, folder `storage/app/lampiran`, dan `APP_KEY`. `APP_KEY` adalah rahasia: simpan terpisah dari cadangan lain dan jangan masukkan ke repo atau pesan. Uji pulihkan cadangan ke database lain sebelum lanjut.
+4. Pasang kode versi baru, lalu `composer install --no-dev`, `npm ci`, `npm run build`.
+5. `php artisan migrate --force` (tanpa `--seed`).
+6. `php artisan optimize`.
+7. Periksa data:
+   - `php artisan wms:periksa-invarian`: 11 invarian harus valid; kode keluar bukan nol berarti berhenti.
+   - `php artisan wms:periksa-harga-penerimaan`, `php artisan wms:periksa-retur-lunas`, `php artisan wms:periksa-plafon`: ketiganya selalu keluar dengan kode 0, jadi hasilnya harus dibaca orang.
+8. Jalankan lagi `queue:work` dan `schedule:work`, lalu `php artisan up`.
+
+### Cara mundur
+
+Transaksi yang dibuat sesudah cadangan ikut hilang, jadi putuskan mundur sebelum pengguna masuk lagi. **Jangan** memakai `php artisan migrate:rollback`.
+
+1. `php artisan down`, lalu hentikan `queue:work` dan `schedule:work` (atau entri cron-nya).
+2. Pulihkan kode versi lama.
+3. `composer install --no-dev`, `npm ci`, `npm run build`.
+4. Pulihkan database ke database kosong (bukan ditimpakan ke database yang sudah dimigrasi, karena tabel baru akan tertinggal dan `migrate` berikutnya gagal) dan pulihkan `storage/app/lampiran`, dengan `APP_KEY` yang sama.
+5. `php artisan optimize`.
+6. `php artisan wms:periksa-invarian`.
+7. Jalankan lagi `queue:work` dan `schedule:work`.
+8. `php artisan up`.
+
+Di server, jangan menjalankan perintah `wms:demo-*`, dan pastikan `APP_DEBUG=false`.
+
 **Dua proses wajib berjalan, bukan opsional (sejak 2026-09-12):**
 
 - ⚙️ **`php artisan queue:work`** — notifikasi persetujuan dan pengingat dikirim lewat antrean. Tanpa worker, notifikasinya mengendap di tabel `jobs` dan tidak pernah sampai. `QUEUE_CONNECTION` harus driver nyata (`database`), bukan `sync`.
 - ⏰ **`php artisan schedule:work`** (atau satu entri cron) — replenishment harian, pengingat tenggat, pemeriksaan invarian rekonsiliasi, klasifikasi ABC mingguan, dan penyusutan bulanan semuanya terjadwal. Tanpa ini sistem kembali "baru sadar kalau ada yang klik".
-- 🚨 **`php artisan wms:periksa-invarian`** bisa dipanggil sendiri sebagai health check: keluar dengan kode bukan nol kalau salah satu dari delapan invarian rekonsiliasi menyimpang, dan memberi tahu Akuntansi.
-- 💾 Lampiran dokumen disimpan di disk privat `storage/app/lampiran` dan hanya keluar lewat route berotorisasi. Untuk pindah ke S3 cukup set `LAMPIRAN_DISK=s3`.
+- 🚨 **`php artisan wms:periksa-invarian`** bisa dipanggil sendiri sebagai health check: keluar dengan kode bukan nol kalau salah satu dari 11 invarian rekonsiliasi menyimpang, dan memberi tahu Akuntansi.
+- 💾 Lampiran dokumen disimpan di disk privat `storage/app/lampiran` dan hanya keluar lewat route berotorisasi. Pindah ke S3 memerlukan paket `league/flysystem-aws-s3-v3` (belum terpasang), isian `AWS_*` di `.env`, dan `LAMPIRAN_DISK=s3`; lampiran lama harus dipindahkan sendiri.
 
 <br>
 

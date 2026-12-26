@@ -42,6 +42,7 @@ Gudang adalah lokasi fisik terpisah dengan admin masing-masing, jadi scoping **d
 
 - `User::accessibleGudangIds($ability)` mengembalikan: semua gudang aktif untuk Super Admin; untuk `warehouse` dan `production` gudang yang tercantum di `pembagian_gudangs` (dengan kolom kemampuan `boleh_menerima`, `boleh_npk`, `boleh_transfer`, `boleh_opname`); array kosong untuk role lain.
 - `canAccessGudang($id, $ability)` membungkusnya dan menolak `null`.
+- Pembagian gudang hanya dibuat, diubah, dan dihapus oleh Super Admin. Semua aksi gudang (kirim memeriksa gudang asal, terima memeriksa gudang tujuan, penerimaan, retur, QC, reservasi) memakai pemeriksaan ini.
 - Controller menyaring daftar lewat `accessibleGudangIds()`; policy dan service memeriksa `canAccessGudang()`.
 - Migrasi `2026_09_13_000004` memberi setiap pengguna warehouse yang sudah ada semua gudang aktif supaya tidak ada yang kehilangan akses di hari pertama. **Pengguna warehouse baru mulai dengan nol gudang**; antrean kerja menyatakannya dengan jelas alih-alih halaman kosong.
 - Cross-dock dijaga di kedua sisi: policy untuk lihat dan batalkan, dan `tandai()` menolak gudang yang tidak boleh diterima pengguna.
@@ -78,6 +79,10 @@ Laravel 12 mendaftarkan `EventServiceProvider`-nya sendiri yang menemukan listen
 ### Nonaktif dan aktif kembali
 
 `UserAccountService::nonaktifkan()` menulis `is_active`, `deactivated_at`, `deactivated_by` lewat `forceFill()->save()`: kolom status akun **tidak** ada di `$fillable` karena tidak boleh datang dari input request. Ia juga mencabut token Sanctum pengguna (`$user->tokens()->delete()`). Admin tidak bisa menonaktifkan dirinya sendiri, dan Super Admin aktif terakhir tidak bisa menurunkan dirinya sendiri.
+
+## Password diganti, sesi lama putus
+
+`AuthenticateSession` dipasang di grup `web`: setelah password diganti sendiri atau direset Super Admin, sesi lain dan cookie "ingat saya" keluar pada permintaan berikutnya. Sesi yang mengganti password sendiri tetap masuk. Di tes, `TestCase::be()` membuang hash sesi supaya `actingAs` berpindah pengguna tetap jalan.
 
 ## Sanctum
 

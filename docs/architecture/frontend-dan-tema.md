@@ -68,3 +68,8 @@ Setiap view baru atau yang diubah harus diperiksa di lebar ponsel, bukan hanya d
 - `@php($x = …)` dengan ekspresi panjang gagal dikompilasi **secara diam-diam**: Blade menulis `<?php` tanpa penutup dan halaman mati dengan galat parse di `@endforeach` jauh di bawah. Pakai blok `@php … @endphp` untuk apa pun yang lebih dari penugasan sepele. Galat parse yang menyebut direktif yang tidak kamu sentuh biasanya berarti direktif **sebelumnya** gagal. `KualitasTampilanTest::test_every_blade_view_compiles_to_valid_php` mengompilasi semua view.
 - Pengganti massal berbasis kata (`\bPembelian\b`) merusak teks tampilan karena nama entitas juga kata biasa; periksa setiap hasil. Tes tidak menangkap string tampilan yang rusak.
 - Cek role mentah di Blade menduplikasi gate. Pakai `@can('operateWarehouse')`, bukan `isWarehouseOperator() || isSuperAdmin()`.
+
+## Komponen tabel dan angka
+
+- Komponen tabel (`wms-bilah`, `wms-pilihan`, `wms-ikon`, `x-aksi-baris`, `partials/tabel-status`, `wms-masuk`) dijelaskan di [rules/frontend-ui.md](../../rules/frontend-ui.md), bagian Table components.
+- Kolom angka memakai `resources/js/angka.js` dan `number-format.js`: diketik biasa, Rupiah tampil di bawahnya, yang terkirim angka polos.

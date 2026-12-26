@@ -19,7 +19,7 @@ Istilah domain dan teknis yang dipakai di kode dan dokumen. Definisi singkat; ri
 | **Jurnal** | Header `wms_jurnal` dengan detail `wms_jurnal_detail`. Dibuat oleh service, tidak oleh controller. Lihat [akuntansi dan jurnal](architecture/akuntansi-dan-jurnal.md) |
 | **`REVERSED`** | Status jurnal asal yang sudah dibalik oleh jurnal pembalik. Tetap dihitung di laporan (lewat `Jurnal::scopeBerlaku`) karena pembaliknya `POSTED`; dibuang salah satu, saldo salah |
 | **Pembalikan terkendali** | Satu-satunya cara mengoreksi dokumen `POSTED`: jurnal pembalik dengan jejak audit. Dokumen posted tidak pernah diedit atau dihapus |
-| **Invarian rekonsiliasi** | Pemeriksaan kesetaraan yang harus selalu benar (mis. saldo GRNI = LPB belum ditagih). Delapan jumlahnya, dijalankan `wms:periksa-invarian` |
+| **Invarian rekonsiliasi** | Pemeriksaan kesetaraan yang harus selalu benar (mis. saldo GRNI = LPB belum ditagih). Sebelas jumlahnya, dijalankan `wms:periksa-invarian` |
 | **Period lock** | Penguncian rentang tanggal (`accounting_period_locks`); posting di periode terkunci ditolak. Pembukaan kunci tidak termasuk maker-checker (diputuskan user) |
 | **Maker-checker** | Pembuat dan penyetuju harus orang berbeda: jurnal manual, pembalikan terkendali, perubahan COA dan mapping. Self-approval ditolak di service |
 | **COA / mapping akun** | Bagan akun (`wms_bagan_akun`) dan peta peran → akun (`accounting_settings`, `AccountingSetting`). Kunci baru harus ditambah di konstanta dan di whitelist `accountId()` |
