@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Bahan;
 use App\Models\Kit;
 use App\Models\LayerPersediaan;
@@ -9,7 +10,6 @@ use App\Models\PerakitanKit;
 use App\Models\StokGudang;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class KittingService
 {
@@ -24,7 +24,7 @@ class KittingService
         $kit->loadMissing('komponen.bahan');
 
         if ($kit->komponen->isEmpty()) {
-            throw new RuntimeException('Kit ini belum memiliki komponen.');
+            throw new AturanBisnis('Kit ini belum memiliki komponen.');
         }
 
         $faktor = $jumlahKit / (float) $kit->jumlah_hasil;
@@ -69,11 +69,11 @@ class KittingService
     private function jalankan(Kit $kit, int $gudangId, float $jumlahKit, string $tanggal, ?string $catatan, string $jenis): PerakitanKit
     {
         if ($jumlahKit <= 0) {
-            throw new RuntimeException('Jumlah kit harus lebih besar dari nol.');
+            throw new AturanBisnis('Jumlah kit harus lebih besar dari nol.');
         }
 
         if (!$kit->aktif) {
-            throw new RuntimeException('Kit ini sudah tidak aktif.');
+            throw new AturanBisnis('Kit ini sudah tidak aktif.');
         }
 
         return DB::transaction(function () use ($kit, $gudangId, $jumlahKit, $tanggal, $catatan, $jenis) {

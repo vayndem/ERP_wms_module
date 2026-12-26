@@ -2,12 +2,12 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\Aset;
 use App\Models\KapitalisasiAset;
 use App\Models\PenerimaanJasaDetail;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class KapitalisasiAsetService
 {
@@ -18,7 +18,7 @@ class KapitalisasiAsetService
         $aset->loadMissing('category');
 
         if (!$aset->category?->akun_aset_id) {
-            throw new RuntimeException("Kategori aset {$aset->nomor_aset} belum punya mapping akun aset.");
+            throw new AturanBisnis("Kategori aset {$aset->nomor_aset} belum punya mapping akun aset.");
         }
 
         return (int) $aset->category->akun_aset_id;
@@ -27,7 +27,7 @@ class KapitalisasiAsetService
     public function assertDapatDikapitalisasi(Aset $aset): void
     {
         if ($aset->status !== Aset::ACTIVE) {
-            throw new RuntimeException("Aset {$aset->nomor_aset} tidak aktif, jasa tidak dapat dikapitalisasi ke aset ini.");
+            throw new AturanBisnis("Aset {$aset->nomor_aset} tidak aktif, jasa tidak dapat dikapitalisasi ke aset ini.");
         }
 
         $this->akunAsetUntuk($aset);

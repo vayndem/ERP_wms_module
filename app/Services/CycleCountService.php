@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\PengaturanBahanGudang;
 use App\Models\StockOpname;
 use App\Models\StokGudang;
@@ -9,7 +10,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 
 class CycleCountService
 {
@@ -40,7 +40,7 @@ class CycleCountService
     public function mulai(int $gudangId, string $kelas, string $cutoff, ?string $catatan = null): StockOpname
     {
         if (! array_key_exists($kelas, AbcAnalysisService::SIKLUS_BULAN)) {
-            throw new RuntimeException('Kelas ABC tidak dikenal. Gunakan A, B, atau C.');
+            throw new AturanBisnis('Kelas ABC tidak dikenal. Gunakan A, B, atau C.');
         }
 
         $this->periods->assertOpen($cutoff, 'Cycle count');
@@ -48,7 +48,7 @@ class CycleCountService
         $saldo = $this->bahanUntukSiklus($gudangId, $kelas);
 
         if ($saldo->isEmpty()) {
-            throw new RuntimeException("Tidak ada bahan kelas {$kelas} bersaldo di gudang ini. Jalankan perhitungan ABC lebih dulu.");
+            throw new AturanBisnis("Tidak ada bahan kelas {$kelas} bersaldo di gudang ini. Jalankan perhitungan ABC lebih dulu.");
         }
 
         return DB::transaction(function () use ($gudangId, $kelas, $cutoff, $catatan, $saldo) {
@@ -57,7 +57,7 @@ class CycleCountService
                 ->exists();
 
             if ($terbuka) {
-                throw new RuntimeException('Masih ada stock opname gudang ini yang belum selesai.');
+                throw new AturanBisnis('Masih ada stock opname gudang ini yang belum selesai.');
             }
 
             $opname = StockOpname::create([

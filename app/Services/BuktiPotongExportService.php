@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use App\Models\BuktiPotong;
 use App\Support\IdentitasPajak;
 use DOMDocument;
 use Illuminate\Support\Collection;
-use RuntimeException;
 
 class BuktiPotongExportService
 {
@@ -42,19 +42,19 @@ class BuktiPotongExportService
         $penghalang = $this->penghalang($masa);
 
         if ($penghalang->isNotEmpty()) {
-            throw new RuntimeException('Ekspor diblokir: ' . $penghalang->count() . ' temuan preflight harus dibereskan lebih dulu (' . $penghalang->pluck('kategori')->unique()->implode(', ') . ').');
+            throw new AturanBisnis('Ekspor diblokir: ' . $penghalang->count() . ' temuan preflight harus dibereskan lebih dulu (' . $penghalang->pluck('kategori')->unique()->implode(', ') . ').');
         }
 
         $baris = $this->baris($masa, $status);
 
         if ($baris->isEmpty()) {
-            throw new RuntimeException('Tidak ada bukti potong berstatus ' . $status . ' pada masa ini.');
+            throw new AturanBisnis('Tidak ada bukti potong berstatus ' . $status . ' pada masa ini.');
         }
 
         $tanpaTku = $baris->filter(fn (BuktiPotong $item) => !IdentitasPajak::nitkuValid($item->penerima_nitku));
 
         if ($tanpaTku->isNotEmpty()) {
-            throw new RuntimeException('Ekspor diblokir: elemen IDPlaceOfBusinessActivityOfIncomeRecipient wajib (22 digit), tetapi kosong pada bukti potong #' . $tanpaTku->pluck('id')->implode(', #') . '.');
+            throw new AturanBisnis('Ekspor diblokir: elemen IDPlaceOfBusinessActivityOfIncomeRecipient wajib (22 digit), tetapi kosong pada bukti potong #' . $tanpaTku->pluck('id')->implode(', #') . '.');
         }
 
         $dokumen = new DOMDocument('1.0', 'UTF-8');

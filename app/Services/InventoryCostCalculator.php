@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
 use Illuminate\Support\Collection;
-use RuntimeException;
 
 class InventoryCostCalculator
 {
@@ -14,7 +14,7 @@ class InventoryCostCalculator
             ->take(5);
         $quantity = $selected->sum(fn($layer) => (float) data_get($layer, 'remaining_quantity'));
         if ($quantity <= 0) {
-            throw new RuntimeException('Tidak ada layer LPB aktif untuk menghitung harga rata-rata.');
+            throw new AturanBisnis('Tidak ada layer LPB aktif untuk menghitung harga rata-rata.');
         }
         return round($selected->sum(
             fn($layer) => (float) data_get($layer, 'remaining_quantity') * (float) data_get($layer, 'unit_cost')
