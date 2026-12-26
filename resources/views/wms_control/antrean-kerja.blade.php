@@ -81,7 +81,7 @@
                                     class="block p-3 transition hover:bg-base-200">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="font-semibold">{{ $wave->nomor }}</span>
-                                        <span class="badge badge-sm {{ $wave->status === 'DIRILIS' ? 'badge-success' : 'badge-ghost' }}">{{ $wave->status }}</span>
+                                        <span class="badge badge-sm {{ $wave->status === 'DIRILIS' ? 'badge-success' : 'badge-ghost' }}"><x-kode :nilai="$wave->status" /></span>
                                     </div>
                                     <p class="text-xs text-base-content/60">
                                         {{ $wave->gudang->nama ?? '-' }} &middot; {{ $wave->pesanan_count }} perintah

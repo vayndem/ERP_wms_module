@@ -66,18 +66,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-if="loading">
-                            <tr>
-                                <td colspan="5" class="py-6 text-center text-base-content/50">
-                                    <span class="loading loading-spinner loading-sm"></span> Memuat data...
-                                </td>
-                            </tr>
-                        </template>
-                        <template x-if="!loading && rows.length === 0">
-                            <tr>
-                                <td colspan="5" class="py-6 text-center text-base-content/50">Belum ada catatan</td>
-                            </tr>
-                        </template>
+                        @include('partials.tabel-status', ['kolom' => 5, 'kosong' => 'Belum ada catatan'])
                         <template x-for="row in rows" :key="row.id">
                             <tr>
                                 <td class="whitespace-nowrap text-sm" x-text="row.waktu"></td>

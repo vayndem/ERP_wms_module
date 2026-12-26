@@ -96,7 +96,7 @@
                                 <option value="{{ $b->id }}">{{ $b->nama }}</option>
                             @endforeach
                         </select>
-                        <input type="number" step="0.000001" min="0.000001" name="quantity" class="input input-bordered" required>
+                        <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" min="0.000001" name="quantity" class="input input-bordered" required>
                         <button class="btn btn-success">Reserve</button>
                     </form>
                 </div>
@@ -107,14 +107,14 @@
             <div class="card border border-base-300 bg-base-100 shadow-sm">
                 <div class="border-b border-base-300 p-4"><h5 class="font-bold">Lokasi Gudang</h5></div>
                 <div class="overflow-x-auto">
-                    <table class="table">
+                    <table class="table tabel-tumpuk">
                         <thead><tr><th>Kode</th><th>Gudang</th><th>Tipe</th></tr></thead>
                         <tbody>
                             @forelse($locations as $l)
                                 <tr>
-                                    <td class="font-semibold">{{ $l->code }}</td>
-                                    <td>{{ $l->gudang->nama }}</td>
-                                    <td>{{ $l->type }}</td>
+                                    <td data-label="Kode" class="font-semibold">{{ $l->code }}</td>
+                                    <td data-label="Gudang">{{ $l->gudang->nama }}</td>
+                                    <td data-label="Tipe">{{ $l->type }}</td>
                                 </tr>
                             @empty
                                 <tr><td colspan="3" class="text-center text-base-content/50">Belum ada bin.</td></tr>
@@ -126,7 +126,7 @@
             <div class="card border border-base-300 bg-base-100 shadow-sm">
                 <div class="border-b border-base-300 p-4"><h5 class="font-bold">Lot &amp; Expiry</h5></div>
                 <div class="overflow-x-auto">
-                    <table class="table">
+                    <table class="table tabel-tumpuk">
                         <thead><tr><th>Lot</th><th>Bahan</th><th>Expiry</th><th class="text-right">Sisa Stok</th><th>Status</th><th></th></tr></thead>
                         <tbody>
                             @forelse($lots as $l)
@@ -136,36 +136,36 @@
                                     $baris = $sisa <= 0 ? 'opacity-50' : ($sisaHari === null ? '' : ($sisaHari < 0 ? 'bg-error/10' : ($sisaHari <= 30 ? 'bg-warning/10' : '')));
                                 @endphp
                                 <tr class="{{ $baris }}">
-                                    <td class="font-semibold">{{ $l->lot_number }}</td>
-                                    <td>{{ $l->bahan->nama }}</td>
-                                    <td>
+                                    <td data-label="Lot" class="font-semibold">{{ $l->lot_number }}</td>
+                                    <td data-label="Bahan">{{ $l->bahan->nama }}</td>
+                                    <td data-label="Expiry"><div class="min-w-0">
                                         {{ $l->expires_at?->format('d-m-Y') ?: '-' }}
                                         @if ($sisaHari !== null && $sisa > 0)
                                             <span class="block text-xs {{ $sisaHari < 0 ? 'text-error' : ($sisaHari <= 30 ? 'text-warning' : 'text-base-content/50') }}">
                                                 {{ $sisaHari < 0 ? 'Lewat ' . abs($sisaHari) . ' hari' : 'Sisa ' . $sisaHari . ' hari' }}
                                             </span>
                                         @endif
-                                    </td>
-                                    <td class="text-right font-semibold">{{ rtrim(rtrim(number_format($sisa, 4, ',', '.'), '0'), ',') }}</td>
-                                    <td>
+                                    </div></td>
+                                    <td data-label="Sisa Stok" class="text-right font-semibold">{{ rtrim(rtrim(number_format($sisa, 4, ',', '.'), '0'), ',') }}</td>
+                                    <td data-label="Status"><div class="min-w-0">
                                         {{ $l->blocked ? 'BLOCKED' : $l->quality_status }}
                                         @if ($l->serials->isNotEmpty())
                                             <span class="block text-xs text-base-content/50">
                                                 {{ $l->serials->where('status', 'AVAILABLE')->count() }}/{{ $l->serials->count() }} serial tersedia
                                             </span>
                                         @endif
-                                    </td>
-                                    <td>
+                                    </div></td>
+                                    <td data-label="Aksi"><div class="min-w-0">
                                         @if (auth()->user()->can('operateWarehouse'))
                                             <form method="POST" action="{{ route('wms-control.lots.block', $l) }}">
                                                 @csrf
                                                 @method('PATCH')
                                                 <input type="hidden" name="blocked" value="{{ $l->blocked ? 0 : 1 }}">
                                                 <input type="hidden" name="block_reason" value="Kontrol manual WMS">
-                                                <button class="btn btn-sm {{ $l->blocked ? 'btn-outline btn-success' : 'btn-outline btn-error' }}">{{ $l->blocked ? 'Release' : 'Block' }}</button>
+                                                <button class="btn btn-sm {{ $l->blocked ? 'btn-outline btn-success' : 'btn-outline btn-error' }} wms-ikon" data-tip="{{ $l->blocked ? 'Release' : 'Block' }}" aria-label="{{ $l->blocked ? 'Release' : 'Block' }}"><i class="ri-{{ $l->blocked ? 'lock-unlock' : 'lock' }}-line" aria-hidden="true"></i></button>
                                             </form>
                                         @endif
-                                    </td>
+                                    </div></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="6" class="text-center text-base-content/50">Belum ada lot.</td></tr>
@@ -179,18 +179,18 @@
                 <div class="card border border-base-300 bg-base-100 shadow-sm">
                     <div class="border-b border-base-300 p-4"><h5 class="font-bold">Serial Number</h5></div>
                     <div class="overflow-x-auto">
-                        <table class="table">
+                        <table class="table tabel-tumpuk">
                             <thead><tr><th>Serial</th><th>Lot / Bahan</th><th>Status</th><th></th></tr></thead>
                             <tbody>
                                 @foreach ($lots as $l)
                                     @foreach ($l->serials as $s)
                                         <tr class="{{ $s->status === 'SCRAPPED' ? 'opacity-50' : '' }}">
-                                            <td class="font-semibold">{{ $s->serial_number }}</td>
-                                            <td>{{ $l->lot_number }} — {{ $l->bahan->nama }}</td>
-                                            <td>
-                                                <span class="badge {{ $s->status === 'AVAILABLE' ? 'badge-success' : ($s->status === 'ISSUED' ? 'badge-info' : 'badge-ghost') }}">{{ $s->status }}</span>
-                                            </td>
-                                            <td>
+                                            <td data-label="Serial" class="font-semibold">{{ $s->serial_number }}</td>
+                                            <td data-label="Lot / Bahan"><div class="min-w-0">{{ $l->lot_number }} — {{ $l->bahan->nama }}</div></td>
+                                            <td data-label="Status"><div class="min-w-0">
+                                                <span class="badge {{ $s->status === 'AVAILABLE' ? 'badge-success' : ($s->status === 'ISSUED' ? 'badge-info' : 'badge-ghost') }}"><x-kode :nilai="$s->status" /></span>
+                                            </div></td>
+                                            <td data-label="Aksi"><div class="min-w-0">
                                                 @if (auth()->user()->can('operateWarehouse'))
                                                     <form method="POST" action="{{ route('wms-control.serials.status', $s) }}" class="flex gap-1">
                                                         @csrf
@@ -200,10 +200,10 @@
                                                                 <option value="{{ $opsi }}" @selected($s->status === $opsi)>{{ $opsi }}</option>
                                                             @endforeach
                                                         </select>
-                                                        <button class="btn btn-outline btn-sm">Simpan</button>
+                                                        <button class="btn btn-outline btn-sm wms-ikon" data-tip="Simpan" aria-label="Simpan"><i class="ri-save-line" aria-hidden="true"></i></button>
                                                     </form>
                                                 @endif
-                                            </td>
+                                            </div></td>
                                         </tr>
                                     @endforeach
                                 @endforeach
@@ -232,11 +232,11 @@
                                             <div>
                                                 <label class="label"><span class="label-text text-sm">{{ $d->bahan->nama }} — diterima {{ $d->jumlah_barang_diterima }}</span></label>
                                                 <div class="join w-full">
-                                                    <span class="join-item btn btn-disabled btn-outline">Accepted</span>
-                                                    <input type="number" step="0.000001" min="0" max="{{ $d->jumlah_barang_diterima }}"
+                                                    <span class="w-full font-semibold sm:w-auto">Accepted</span>
+                                                    <input type="number" data-money-input data-quantity data-decimals="6" step="0.000001" min="0" max="{{ $d->jumlah_barang_diterima }}"
                                                         name="decisions[{{ $d->id }}][accepted]" value="{{ $d->jumlah_barang_diterima }}"
-                                                        class="input input-bordered join-item flex-1" required>
-                                                    <input name="decisions[{{ $d->id }}][reason]" class="input input-bordered join-item flex-1" placeholder="Alasan reject">
+                                                        class="input input-bordered join-item min-w-0 flex-1" required>
+                                                    <input name="decisions[{{ $d->id }}][reason]" class="input input-bordered join-item min-w-0 flex-1" placeholder="Alasan reject">
                                                 </div>
                                             </div>
                                         @endforeach
@@ -278,25 +278,25 @@
             <div class="card mb-4 border border-base-300 bg-base-100 shadow-sm">
                 <div class="border-b border-base-300 p-4"><h5 class="font-bold">Three-Way Match: PO &middot; Penerimaan Barang &middot; Invoice</h5></div>
                 <div class="overflow-x-auto">
-                    <table class="table">
+                    <table class="table tabel-tumpuk">
                         <thead><tr><th>Invoice</th><th>Subtotal</th><th>Match</th><th>Issue</th><th></th></tr></thead>
                         <tbody>
                             @foreach ($invoices as $i)
                                 <tr class="{{ $i->match_status === 'BLOCKED' ? 'bg-error/10' : ($i->match_status === 'WARNING' ? 'bg-warning/10' : '') }}">
-                                    <td class="font-semibold">{{ $i->no_invoice }}</td>
-                                    <td>Rp {{ number_format($i->sub_total, 2, ',', '.') }}</td>
-                                    <td>{{ $i->match_status }}</td>
-                                    <td>{{ count(data_get($i->match_summary, 'issues', [])) }}</td>
-                                    <td>
+                                    <td data-label="Invoice" class="font-semibold">{{ $i->no_invoice }}</td>
+                                    <td data-label="Subtotal">Rp&nbsp;{{ number_format($i->sub_total, 2, ',', '.') }}</td>
+                                    <td data-label="Match">{{ $i->match_status }}</td>
+                                    <td data-label="Issue">{{ count(data_get($i->match_summary, 'issues', [])) }}</td>
+                                    <td data-label="Aksi"><div class="min-w-0">
                                         @can('matchSupplierInvoice')
                                             <form method="POST" action="{{ route('wms-control.faktur-pembelian.match', $i) }}">
                                                 @csrf
-                                                <button class="btn btn-outline btn-primary btn-sm">Match ulang</button>
+                                                <button class="btn btn-outline btn-primary btn-sm wms-ikon" data-tip="Match ulang" aria-label="Match ulang"><i class="ri-refresh-line" aria-hidden="true"></i></button>
                                             </form>
                                         @else
                                             <span class="text-xs text-base-content/40">&mdash;</span>
                                         @endcan
-                                    </td>
+                                    </div></td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -308,30 +308,30 @@
         <div class="card mb-4 border border-base-300 bg-base-100 shadow-sm">
             <div class="border-b border-base-300 p-4"><h5 class="font-bold">Reservasi &amp; Picking</h5></div>
             <div class="overflow-x-auto">
-                <table class="table">
+                <table class="table tabel-tumpuk">
                     <thead><tr><th>Nomor</th><th>Gudang</th><th>Bahan</th><th>Qty</th><th>Status</th><th>Aksi</th></tr></thead>
                     <tbody>
                         @forelse($reservations as $r)
                             <tr>
-                                <td class="font-semibold">{{ $r->number }}</td>
-                                <td>{{ $r->gudang->nama }}</td>
-                                <td>{{ $r->bahan->nama }}</td>
-                                <td>{{ $r->quantity }}</td>
-                                <td>{{ $r->status }}</td>
-                                <td>
+                                <td data-label="Nomor" class="font-semibold">{{ $r->number }}</td>
+                                <td data-label="Gudang">{{ $r->gudang->nama }}</td>
+                                <td data-label="Bahan">{{ $r->bahan->nama }}</td>
+                                <td data-label="Qty"><x-angka :n="$r->quantity" :desimal="6" /></td>
+                                <td data-label="Status"><div class="min-w-0"><x-kode :nilai="$r->status" /></div></td>
+                                <td data-label="Aksi"><div class="min-w-0">
                                     @if ($r->status === 'ACTIVE')
                                         <div class="flex gap-1">
                                             <form method="POST" action="{{ route('wms-control.reservations.pick', $r) }}">
                                                 @csrf
-                                                <button class="btn btn-primary btn-sm">Buat Pick</button>
+                                                <button class="btn btn-primary btn-sm wms-ikon" data-tip="Buat Pick" aria-label="Buat Pick"><i class="ri-shopping-basket-line" aria-hidden="true"></i></button>
                                             </form>
                                             <form method="POST" action="{{ route('wms-control.reservations.release', $r) }}">
                                                 @csrf
-                                                <button class="btn btn-outline btn-error btn-sm">Release</button>
+                                                <button class="btn btn-outline btn-error btn-sm wms-ikon" data-tip="Release" aria-label="Release"><i class="ri-rocket-line" aria-hidden="true"></i></button>
                                             </form>
                                         </div>
                                     @endif
-                                </td>
+                                </div></td>
                             </tr>
                         @empty
                             <tr><td colspan="6" class="text-center text-base-content/50">Belum ada reservasi.</td></tr>
@@ -345,29 +345,29 @@
             <div class="card mb-4 border border-base-300 bg-base-100 shadow-sm">
                 <div class="border-b border-base-300 p-4"><h5 class="font-bold">Picking Orders</h5></div>
                 <div class="overflow-x-auto">
-                    <table class="table">
+                    <table class="table tabel-tumpuk">
                         <thead><tr><th>Nomor</th><th>Status</th><th>Baris</th><th>Aksi</th></tr></thead>
                         <tbody>
                             @foreach ($picks as $p)
                                 <tr>
-                                    <td class="font-semibold">{{ $p->number }}</td>
-                                    <td>{{ $p->status }}</td>
-                                    <td>{{ $p->lines->count() }}</td>
-                                    <td>
+                                    <td data-label="Nomor" class="font-semibold">{{ $p->number }}</td>
+                                    <td data-label="Status"><div class="min-w-0"><x-kode :nilai="$p->status" /></div></td>
+                                    <td data-label="Baris">{{ $p->lines->count() }}</td>
+                                    <td data-label="Aksi"><div class="min-w-0">
                                         @if ($p->status === 'RELEASED')
                                             <form method="POST" action="{{ route('wms-control.picking-orders.complete', $p) }}">
                                                 @csrf
-                                                <button class="btn btn-success btn-sm">Selesaikan Pick</button>
+                                                <button class="btn btn-success btn-sm wms-ikon" data-tip="Selesaikan Pick" aria-label="Selesaikan Pick"><i class="ri-checkbox-circle-line" aria-hidden="true"></i></button>
                                             </form>
                                         @elseif ($p->status === 'COMPLETED' && !$p->npk)
                                             <form method="POST" action="{{ route('wms-control.picking-orders.issue', $p) }}">
                                                 @csrf
-                                                <button class="btn btn-primary btn-sm"><i class="fa-solid fa-file-circle-plus"></i> Buat NPK Draft</button>
+                                                <button class="btn btn-primary btn-sm wms-ikon" data-tip="Buat NPK Draft" aria-label="Buat NPK Draft"><i class="ri-file-add-line" aria-hidden="true"></i></button>
                                             </form>
                                         @elseif ($p->npk)
                                             <span class="badge badge-ghost">NPK {{ $p->npk->kode }}</span>
                                         @endif
-                                    </td>
+                                    </div></td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -379,29 +379,27 @@
         <div class="card mb-4 border border-base-300 bg-base-100 shadow-sm">
             <div class="border-b border-base-300 p-4"><h5 class="font-bold">Replenishment</h5></div>
             <div class="overflow-x-auto">
-                <table class="table">
+                <table class="table tabel-tumpuk">
                     <thead><tr><th>Gudang</th><th>Bahan</th><th class="text-right">Available</th><th class="text-right">Avg Usage/Hari</th><th class="text-right">Saran</th><th>Prioritas</th><th></th></tr></thead>
                     <tbody>
                         @forelse($suggestions as $s)
                             <tr class="{{ $s->priority === 'CRITICAL' ? 'bg-error/10' : '' }}">
-                                <td>{{ $s->gudang->nama ?? '-' }}</td>
-                                <td class="font-semibold">{{ $s->bahan->nama ?? '-' }}</td>
-                                <td class="text-right">{{ number_format((float) $s->available_quantity, 2, ',', '.') }}</td>
-                                <td class="text-right">{{ number_format((float) $s->average_daily_usage, 3, ',', '.') }}</td>
-                                <td class="text-right font-bold">{{ number_format((float) $s->suggested_quantity, 2, ',', '.') }} {{ $s->bahan->satuan ?? '' }}</td>
-                                <td>
+                                <td data-label="Gudang">{{ $s->gudang->nama ?? '-' }}</td>
+                                <td data-label="Bahan" class="font-semibold">{{ $s->bahan->nama ?? '-' }}</td>
+                                <td data-label="Available" class="text-right">{{ number_format((float) $s->available_quantity, 2, ',', '.') }}</td>
+                                <td data-label="Avg Usage/Hari" class="text-right"><x-angka :n="$s->average_daily_usage" :desimal="6" /></td>
+                                <td data-label="Saran" class="text-right font-bold"><div class="min-w-0">{{ number_format((float) $s->suggested_quantity, 2, ',', '.') }} {{ $s->bahan->satuan ?? '' }}</div></td>
+                                <td data-label="Prioritas"><div class="min-w-0">
                                     <span class="badge {{ $s->priority === 'CRITICAL' ? 'badge-error' : ($s->priority === 'HIGH' ? 'badge-warning' : 'badge-ghost') }}">{{ $s->priority }}</span>
-                                </td>
-                                <td class="text-right">
+                                </div></td>
+                                <td data-label="Aksi" class="text-right"><div class="min-w-0">
                                     @if (auth()->user()->can('operateWarehouse'))
                                         <form method="POST" action="{{ route('wms-control.replenishment.request', $s) }}">
                                             @csrf
-                                            <button class="btn btn-sm btn-primary" {{ (float) $s->suggested_quantity <= 0 ? 'disabled' : '' }}>
-                                                <i class="fa-solid fa-file-circle-plus"></i> Buat Request
-                                            </button>
+                                            <button class="btn btn-sm btn-primary wms-ikon" data-tip="Buat Request" aria-label="Buat Request" {{ (float) $s->suggested_quantity <= 0 ? 'disabled' : '' }}><i class="ri-shopping-cart-line" aria-hidden="true"></i></button>
                                         </form>
                                     @endif
-                                </td>
+                                </div></td>
                             </tr>
                         @empty
                             <tr><td colspan="7" class="text-center text-base-content/50">Jalankan perhitungan untuk membuat saran.</td></tr>
@@ -418,13 +416,20 @@
                     <div>
                         <h6 class="mb-2 font-semibold">Penerimaan Barang</h6>
                         @forelse($reversibleLpbs as $d)
-                            <form method="POST" action="{{ route('wms-control.penerimaan-barang.reverse', $d) }}"
-                                @submit.prevent="submitOrConfirm($event, 'Balik seluruh stok dan jurnal penerimaan barang?')" class="join mb-2 w-full">
-                                @csrf
-                                <span class="join-item btn btn-disabled btn-outline">{{ $d->id_lpb }}</span>
-                                <input name="reason" class="input input-bordered join-item flex-1" minlength="10" placeholder="Alasan reversal (wajib)" required>
-                                <button class="join-item btn btn-outline btn-error">Reverse</button>
-                            </form>
+                            @if ($d->menunggu_pembalikan)
+                                <div class="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-base-300 px-3 py-2">
+                                    <span class="font-semibold">{{ $d->id_lpb }}</span>
+                                    <span class="badge badge-warning h-auto">Menunggu persetujuan</span>
+                                </div>
+                            @else
+                                <form method="POST" action="{{ route('wms-control.penerimaan-barang.reverse', $d) }}"
+                                    @submit.prevent="submitOrConfirm($event, 'Balik seluruh stok dan jurnal penerimaan barang?')" class="mb-2 flex w-full flex-wrap items-center gap-2">
+                                    @csrf
+                                    <span class="w-full font-semibold sm:w-auto">{{ $d->id_lpb }}</span>
+                                    <input name="reason" class="input input-bordered min-w-0 flex-1 basis-40" minlength="10" placeholder="Alasan (wajib)" aria-label="Alasan pembalikan (wajib)" required>
+                                    <button class="btn btn-outline btn-error">Reverse</button>
+                                </form>
+                            @endif
                         @empty
                             <small class="text-base-content/50">Tidak ada penerimaan barang yang eligible.</small>
                         @endforelse
@@ -432,13 +437,20 @@
                     <div>
                         <h6 class="mb-2 font-semibold">Pemakaian Barang</h6>
                         @forelse($reversibleNpks as $d)
-                            <form method="POST" action="{{ route('wms-control.pemakaian-barang.reverse', $d) }}"
-                                @submit.prevent="submitOrConfirm($event, 'Pulihkan FIFO, stok, dan balik jurnal pemakaian barang?')" class="join mb-2 w-full">
-                                @csrf
-                                <span class="join-item btn btn-disabled btn-outline">{{ $d->kode }}</span>
-                                <input name="reason" class="input input-bordered join-item flex-1" minlength="10" placeholder="Alasan reversal (wajib)" required>
-                                <button class="join-item btn btn-outline btn-error">Reverse</button>
-                            </form>
+                            @if ($d->menunggu_pembalikan)
+                                <div class="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-base-300 px-3 py-2">
+                                    <span class="font-semibold">{{ $d->kode }}</span>
+                                    <span class="badge badge-warning h-auto">Menunggu persetujuan</span>
+                                </div>
+                            @else
+                                <form method="POST" action="{{ route('wms-control.pemakaian-barang.reverse', $d) }}"
+                                    @submit.prevent="submitOrConfirm($event, 'Pulihkan FIFO, stok, dan balik jurnal pemakaian barang?')" class="mb-2 flex w-full flex-wrap items-center gap-2">
+                                    @csrf
+                                    <span class="w-full font-semibold sm:w-auto">{{ $d->kode }}</span>
+                                    <input name="reason" class="input input-bordered min-w-0 flex-1 basis-40" minlength="10" placeholder="Alasan (wajib)" aria-label="Alasan pembalikan (wajib)" required>
+                                    <button class="btn btn-outline btn-error">Reverse</button>
+                                </form>
+                            @endif
                         @empty
                             <small class="text-base-content/50">Tidak ada pemakaian barang yang eligible.</small>
                         @endforelse
@@ -450,7 +462,7 @@
                 <div class="p-4">
                     <form method="POST" action="{{ route('wms-control.landed-costs.store') }}" class="grid grid-cols-1 gap-2 md:grid-cols-6">
                         @csrf
-                        <input type="date" name="date" value="{{ today()->toDateString() }}" class="input input-bordered md:col-span-1" required>
+                        <input type="date" name="date" max="{{ now()->toDateString() }}" value="{{ today()->toDateString() }}" class="input input-bordered md:col-span-1" required>
                         <input name="description" class="input input-bordered md:col-span-2" placeholder="Ongkir / bea / handling" required>
                         <input type="number" step="0.01" name="total_amount" data-money-input class="input input-bordered" placeholder="Nominal" required>
                         <select name="allocation_basis" class="select select-bordered">
@@ -473,23 +485,24 @@
                     </form>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="table">
+                    <table class="table tabel-tumpuk">
                         <thead><tr><th>Nomor</th><th>Tanggal</th><th>Nilai</th><th>Status</th><th></th></tr></thead>
                         <tbody>
                             @foreach ($landedCosts as $c)
                                 <tr>
-                                    <td class="font-semibold">{{ $c->number }}</td>
-                                    <td>{{ $c->date->format('d-m-Y') }}</td>
-                                    <td>Rp {{ number_format($c->total_amount, 2, ',', '.') }}</td>
-                                    <td>{{ $c->status }}</td>
-                                    <td>
+                                    <td data-label="Nomor" class="font-semibold">{{ $c->number }}</td>
+                                    <td data-label="Tanggal">{{ $c->date->format('d-m-Y') }}</td>
+                                    <td data-label="Nilai">Rp&nbsp;{{ number_format($c->total_amount, 2, ',', '.') }}</td>
+                                    <td data-label="Status"><div class="min-w-0"><x-kode :nilai="$c->status" /></div></td>
+                                    <td data-label="Aksi"><div class="min-w-0">
                                         @if ($c->status === 'DRAFT')
-                                            <form method="POST" action="{{ route('wms-control.landed-costs.post', $c) }}">
+                                            <form method="POST" action="{{ route('wms-control.landed-costs.post', $c) }}" data-nomor="{{ $c->number }}"
+                                                @submit.prevent="submitOrConfirm($event, 'Posting landed cost ' + $el.dataset.nomor + '? Nilai stok dan jurnal berubah.')">
                                                 @csrf
-                                                <button class="btn btn-primary btn-sm">Post</button>
+                                                <button class="btn btn-primary btn-sm wms-ikon" data-tip="Post" aria-label="Post"><i class="ri-send-plane-line" aria-hidden="true"></i></button>
                                             </form>
                                         @endif
-                                    </td>
+                                    </div></td>
                                 </tr>
                             @endforeach
                         </tbody>

@@ -1,48 +1,137 @@
+import { bacaAngka, tulisLokal, tulisPolos, tulisRupiah } from './angka';
+
 const bound = new WeakSet();
-const rawValues = new WeakMap();
+const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+let sequence = 0;
 
-function parseNumber(value) {
-    if (value === '' || value === null || value === undefined) return NaN;
-    return parseFloat(String(value).trim());
-}
+function enhance(source) {
+    if (bound.has(source)) return;
+    bound.add(source);
+    if (source.dataset.angkaAktif !== undefined && source.nextElementSibling?.classList.contains('wms-angka')) source.nextElementSibling.remove();
+    source.dataset.angkaAktif = '';
 
-function formatForDisplay(num) {
-    if (!Number.isFinite(num)) return '';
-    return num.toLocaleString('id-ID', { maximumFractionDigits: 6 });
-}
+    const decimals = Number(source.dataset.decimals || 2);
+    const money = source.dataset.quantity === undefined;
+    const minimum = source.min === '' ? 0 : Number(source.min);
 
-function enhance(input) {
-    if (bound.has(input)) return;
-    bound.add(input);
-    input.type = 'text';
-    input.inputMode = 'decimal';
-    input.autocomplete = 'off';
+    const wrapper = document.createElement('div');
+    const field = document.createElement('input');
+    const hint = document.createElement('small');
+    const classes = [...source.classList];
+    const layout = classes.filter((name) => /(^|:)(col-span-|w-|flex-)/.test(name));
 
-    const initial = parseNumber(input.value);
-    rawValues.set(input, Number.isFinite(initial) ? initial : null);
-    if (input.value !== '') input.value = formatForDisplay(initial);
+    wrapper.className = ['wms-angka min-w-0', ...layout].join(' ');
+    field.type = 'text';
+    field.inputMode = 'decimal';
+    field.autocomplete = 'off';
+    field.className = [...classes.filter((name) => !layout.includes(name)), 'w-full'].join(' ');
+    field.id = source.id ? `${source.id}-tampil` : `wms-angka-${++sequence}`;
+    field.placeholder = source.placeholder;
+    ['aria-label', 'aria-describedby', 'data-testid'].forEach((name) => {
+        if (source.hasAttribute(name)) field.setAttribute(name, source.getAttribute(name));
+    });
+    if (!field.hasAttribute('aria-label') && !source.closest('.form-control')?.querySelector('label')) {
+        field.setAttribute('aria-label', source.placeholder || source.name || 'Nominal');
+    }
+    hint.id = `${field.id}-bantu`;
+    hint.className = money ? 'mt-1 block min-h-5 break-words text-xs' : 'block break-words text-xs';
+    hint.setAttribute('aria-live', 'polite');
+    field.setAttribute('aria-describedby', hint.id);
 
-    input.addEventListener('focus', () => {
-        const raw = rawValues.get(input);
-        input.value = raw === null || raw === undefined ? '' : String(raw);
+    let emitted = native.get.call(source);
+    const initial = emitted;
+
+    const display = (number) => tulisLokal(number, decimals, money || source.dataset.sen !== undefined);
+
+    const showHint = () => {
+        const parsed = bacaAngka(field.value, decimals);
+        let message = parsed.pesan;
+        if (!message && parsed.nilai !== null && parsed.nilai < minimum) message = `Nilai paling sedikit ${tulisPolos(minimum)}.`;
+        const maximum = source.getAttribute('max') ? Number(source.getAttribute('max')) : null;
+        if (!message && parsed.nilai !== null && maximum !== null && parsed.nilai > maximum) message = `Nilai paling banyak ${tulisLokal(maximum, decimals, money)}.`;
+        field.setCustomValidity(message);
+        field.setAttribute('aria-invalid', message ? 'true' : 'false');
+        field.classList.toggle('input-error', Boolean(message));
+        hint.classList.toggle('text-error', Boolean(message));
+        hint.classList.toggle('text-base-content/60', !message);
+        if (message) hint.textContent = message;
+        else if (parsed.nilai === null) hint.textContent = '';
+        else if (money) hint.textContent = tulisRupiah(parsed.nilai, decimals);
+        else hint.textContent = field.value.includes('.') && document.activeElement === field ? `= ${tulisPolos(parsed.nilai)}` : '';
+        return parsed;
+    };
+
+    const fill = (value) => {
+        const number = value === '' || value === null || value === undefined ? null : Number(value);
+        if (number === null || !Number.isFinite(number)) field.value = '';
+        else field.value = document.activeElement === field ? tulisPolos(number) : display(number);
+        emitted = number === null ? '' : String(number);
+        showHint();
+    };
+
+    const sync = () => {
+        field.disabled = source.disabled;
+        field.readOnly = source.readOnly;
+        field.required = source.required;
+        wrapper.style.display = source.style.display;
+        showHint();
+    };
+
+    source.type = 'hidden';
+
+    Object.defineProperty(source, 'value', {
+        configurable: true,
+        get() {
+            return native.get.call(this);
+        },
+        set(value) {
+            native.set.call(this, value ?? '');
+            const next = String(value ?? '');
+            if (next === emitted || (next !== '' && emitted !== '' && Number(next) === Number(emitted))) return;
+            fill(next);
+        },
     });
 
-    input.addEventListener('input', () => {
-        const num = parseNumber(input.value);
-        rawValues.set(input, Number.isFinite(num) ? num : null);
+    const push = (type) => {
+        const parsed = showHint();
+        emitted = field.validationMessage || parsed.nilai === null ? '' : String(parsed.nilai);
+        native.set.call(source, emitted);
+        source.dispatchEvent(new Event(type, { bubbles: true }));
+    };
+
+    const reshow = (format) => {
+        const { nilai, pesan } = bacaAngka(field.value, decimals);
+        if (!pesan && nilai !== null) field.value = format(nilai);
+    };
+    field.addEventListener('focus', () => reshow(tulisPolos));
+    field.addEventListener('blur', () => reshow(display));
+
+    field.addEventListener('input', (event) => {
+        event.stopPropagation();
+        push('input');
+    });
+    field.addEventListener('change', (event) => {
+        event.stopPropagation();
+        push('change');
     });
 
-    input.addEventListener('blur', () => {
-        input.value = formatForDisplay(rawValues.get(input));
-    });
+    source.form?.addEventListener('reset', () => setTimeout(() => {
+        source.value = initial;
+        fill(initial);
+    }));
+
+    new MutationObserver(sync).observe(source, { attributes: true, attributeFilter: ['disabled', 'readonly', 'required', 'style', 'max'] });
+    fill(initial);
+    sync();
+
+    wrapper.append(field, hint);
+    source.after(wrapper);
 }
 
 function initialize(root) {
     const scope = root?.querySelectorAll ? root : document;
-    const targets = [];
-    if (scope.matches?.('input[data-money-input]')) targets.push(scope);
-    scope.querySelectorAll?.('input[data-money-input]').forEach((input) => targets.push(input));
-    targets.forEach(enhance);
+    if (scope.matches?.('input[data-money-input]')) enhance(scope);
+    scope.querySelectorAll?.('input[data-money-input]').forEach(enhance);
 }
 
 document.readyState === 'loading'
@@ -54,10 +143,3 @@ new MutationObserver((mutations) => {
         if (node.nodeType === Node.ELEMENT_NODE) initialize(node);
     }));
 }).observe(document.documentElement, { childList: true, subtree: true });
-
-document.addEventListener('submit', (event) => {
-    event.target.querySelectorAll?.('input[data-money-input]').forEach((input) => {
-        const raw = rawValues.get(input);
-        input.value = raw === null || raw === undefined ? '' : String(raw);
-    });
-}, true);

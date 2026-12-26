@@ -6,8 +6,35 @@
         'success' => 'bg-success/10 text-success',
         'neutral' => 'bg-base-200 text-base-content/70',
     ];
+    $jumlahKartu = count($dashboard['kpi']);
+    $susun = function (int $kolom) use ($jumlahKartu): array {
+        $baris = array_fill(0, intdiv($jumlahKartu, $kolom), $kolom);
+        $sisa = $jumlahKartu % $kolom;
+        if ($sisa === 1 && $baris !== []) {
+            array_pop($baris);
+            array_push($baris, ...($kolom === 2 ? [3] : [intdiv($kolom + 2, 2), intdiv($kolom + 1, 2)]));
+        } elseif ($sisa > 0) {
+            $baris[] = $sisa;
+        }
+
+        return array_merge(...array_map(fn (int $isi) => array_fill(0, $isi, $isi), $baris ?: [1]));
+    };
+    $lebarKartu = [
+        'sm' => [1 => 'sm:w-full', 2 => 'sm:w-[calc((100%-0.75rem)/2)]', 3 => 'sm:w-[calc((100%-1.5rem)/3)]'],
+        'lg' => [1 => 'lg:w-full', 2 => 'lg:w-[calc((100%-0.75rem)/2)]', 3 => 'lg:w-[calc((100%-1.5rem)/3)]'],
+        'xl' => [1 => 'xl:w-full', 2 => 'xl:w-[calc((100%-0.75rem)/2)]', 3 => 'xl:w-[calc((100%-1.5rem)/3)]', 4 => 'xl:w-[calc((100%-2.25rem)/4)]', 5 => 'xl:w-[calc((100%-3rem)/5)]'],
+    ];
+    $kolomXl = match (true) {
+        $jumlahKartu % 4 === 0 => 4,
+        $jumlahKartu % 5 === 0 => 5,
+        $jumlahKartu % 3 === 0 => 3,
+        default => 4,
+    };
+    $barisSm = $susun(2);
+    $barisLg = $susun($jumlahKartu % 3 === 1 ? 2 : 3);
+    $barisXl = $susun($kolomXl);
 @endphp
-<div class="content-page" x-data="{ loading: true, error: false }" x-init="requestAnimationFrame(() => loading = false)">
+<div class="content-page wms-masuk" x-data="{ loading: true, error: false }" x-init="requestAnimationFrame(() => loading = false)">
     <div x-show="loading" role="status" class="space-y-3" aria-live="polite">
         <div class="skeleton h-28 w-full"></div>
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -63,9 +90,14 @@
                 <h2 id="ringkasan-kpi" class="text-sm font-bold uppercase tracking-wider text-base-content/60">Ringkasan {{ $dashboard['nama_peran'] }}</h2>
                 <span class="text-xs text-base-content/50">Klik kartu untuk menindaklanjuti</span>
             </div>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="flex flex-wrap gap-3">
                 @forelse ($dashboard['kpi'] as $item)
-                    <a href="{{ $item['url'] }}" class="stats overflow-hidden border border-base-300 bg-base-100 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-md active:translate-y-0 motion-reduce:transform-none motion-reduce:transition-none">
+                    <a href="{{ $item['url'] }}" @class([
+                        'stats w-full overflow-hidden border border-base-300 bg-base-100 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-md active:translate-y-0 motion-reduce:transform-none motion-reduce:transition-none',
+                        $lebarKartu['sm'][$barisSm[$loop->index]],
+                        $lebarKartu['lg'][$barisLg[$loop->index]],
+                        $lebarKartu['xl'][$barisXl[$loop->index]],
+                    ])>
                         <div class="stat p-4">
                             <div class="stat-figure">
                                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl {{ $kpiToneClasses[$item['tone'] ?? 'neutral'] }}">
@@ -78,7 +110,7 @@
                         </div>
                     </a>
                 @empty
-                    <div class="col-span-full rounded-box border border-base-300 bg-base-100 p-5 text-sm text-base-content/60">Belum ada ringkasan untuk peran ini.</div>
+                    <div class="w-full rounded-box border border-base-300 bg-base-100 p-5 text-sm text-base-content/60">Belum ada ringkasan untuk peran ini.</div>
                 @endforelse
             </div>
         </section>

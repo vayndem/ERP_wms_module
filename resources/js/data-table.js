@@ -8,6 +8,10 @@ function debounce(fn, delay) {
     };
 }
 
+export function wmsExtend(base, extra) {
+    return Object.defineProperties(base, Object.getOwnPropertyDescriptors(extra));
+}
+
 export default function wmsDataTable(config) {
     return {
         url: config.url,
@@ -28,6 +32,18 @@ export default function wmsDataTable(config) {
         orderColumn: config.defaultOrderColumn ?? 0,
         orderDir: config.defaultOrderDir || 'asc',
         expanded: {},
+        sibuk: null,
+
+        async jalankan(kunci, aksi, tanya = null) {
+            if (this.sibuk !== null) return;
+            this.sibuk = kunci;
+            try {
+                if (tanya && !(await window.AppAlert.confirm(tanya)).isConfirmed) return;
+                await aksi();
+            } finally {
+                this.sibuk = null;
+            }
+        },
 
         toggleExpand(id) {
             this.expanded[id] = !this.expanded[id];
@@ -90,11 +106,14 @@ export default function wmsDataTable(config) {
         async fetchData() {
             this.loading = true;
             this.error = null;
+            this.rows = [];
+            const params = this.buildParams();
+            const urutan = this.draw;
             try {
-                const params = this.buildParams();
                 const response = await fetch(`${this.url}?${params.toString()}`, {
                     headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
                 });
+                if (urutan !== this.draw) return;
                 if (handleSessionExpired(response)) {
                     this.rows = [];
                     return;
@@ -103,16 +122,21 @@ export default function wmsDataTable(config) {
                     throw new Error('HTTP ' + response.status);
                 }
                 const json = await response.json();
+                if (urutan !== this.draw) return;
+                if (json.error) {
+                    throw new Error('DataTables');
+                }
                 this.rows = json.data || [];
                 this.recordsTotal = json.recordsTotal ?? this.rows.length;
                 this.recordsFiltered = json.recordsFiltered ?? this.rows.length;
             } catch (error) {
+                if (urutan !== this.draw) return;
                 this.error = 'Gagal memuat data. Silakan coba kembali.';
                 this.rows = [];
                 this.recordsTotal = 0;
                 this.recordsFiltered = 0;
             } finally {
-                this.loading = false;
+                if (urutan === this.draw) this.loading = false;
             }
         },
 

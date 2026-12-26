@@ -1,21 +1,24 @@
 import Chart from 'chart.js/auto';
 
+Chart.defaults.font.family = getComputedStyle(document.documentElement).fontFamily;
+
 const PALETTE = ['#2563eb', '#f59e0b', '#dc2626', '#16a34a', '#7c3aed', '#0891b2', '#db2777', '#65a30d'];
 
-function tokenHsl(nama, alpha) {
+function warnaToken(nama, alpha) {
     const nilai = getComputedStyle(document.documentElement).getPropertyValue(nama).trim();
 
-    return nilai ? `hsl(${nilai} / ${alpha})` : null;
+    return nilai ? `oklch(${nilai} / ${alpha})` : null;
 }
 
 function warnaTema() {
     return {
-        teks: tokenHsl('--bc', 0.75) || '#64748b',
-        teksRedup: tokenHsl('--bc', 0.55) || '#94a3b8',
-        grid: tokenHsl('--bc', 0.12) || 'rgba(100, 116, 139, 0.2)',
-        tooltipLatar: tokenHsl('--n', 0.95) || '#0f172a',
-        tooltipTeks: tokenHsl('--nc', 1) || '#e2e8f0',
-        garisTepi: tokenHsl('--b1', 1) || '#ffffff',
+        teks: warnaToken('--bc', 0.75) || '#64748b',
+        teksRedup: warnaToken('--bc', 0.55) || '#94a3b8',
+        grid: warnaToken('--bc', 0.12) || 'rgba(100, 116, 139, 0.2)',
+        tooltipLatar: warnaToken('--n', 0.95) || '#0f172a',
+        tooltipTeks: warnaToken('--nc', 1) || '#e2e8f0',
+        garisTepi: warnaToken('--b1', 1) || '#ffffff',
+        garisData: warnaToken('--p', 1) || PALETTE[0],
     };
 }
 
@@ -38,10 +41,29 @@ function terapkanWarna(chart, warna) {
     chart.options.plugins.tooltip.borderWidth = 1;
 
     chart.data.datasets.forEach((dataset) => {
-        if (dataset.type === 'line' || chart.config.type === 'line') return;
+        if (dataset.type === 'line' || chart.config.type === 'line') {
+            dataset.borderColor = warna.garisData;
+            dataset.pointBackgroundColor = warna.garisData;
+            dataset.pointBorderColor = warna.garisData;
+            return;
+        }
         dataset.borderColor = warna.garisTepi;
         dataset.borderWidth = chart.config.type === 'doughnut' || chart.config.type === 'pie' ? 2 : 0;
     });
+}
+
+function pecahLabel(teks, batas) {
+    return String(teks).split(' ').reduce((baris, kata) => {
+        const akhir = baris[baris.length - 1];
+        if (akhir && `${akhir} ${kata}`.length <= batas) baris[baris.length - 1] = `${akhir} ${kata}`;
+        else baris.push(kata);
+        return baris;
+    }, []);
+}
+
+function ringkasLabel(teks, batas) {
+    const baris = pecahLabel(teks, batas);
+    return baris.length <= 3 ? baris : [...baris.slice(0, 2), `${baris[2].slice(0, batas - 1)}…`];
 }
 
 export default function initTaskCharts() {
@@ -55,6 +77,15 @@ export default function initTaskCharts() {
         const data = config.data || [];
         const type = config.type || 'bar';
         const warna = warnaTema();
+        const aturTinggi = () => {
+            if (!config.horizontal) return;
+            const bingkai = canvas.parentElement;
+            const batas = bingkai.clientWidth < 480 ? 12 : 28;
+            const terpanjang = Math.max(1, ...labels.map((label) => ringkasLabel(label, batas).length));
+            bingkai.style.height = `${Math.max(280, labels.length * (terpanjang * 16 + 14) + 60)}px`;
+        };
+        aturTinggi();
+        window.addEventListener('resize', aturTinggi, { passive: true });
         const chart = new Chart(canvas, {
                 type,
                 data: {
@@ -70,13 +101,14 @@ export default function initTaskCharts() {
                     responsive: true,
                     maintainAspectRatio: false,
                     indexAxis: config.horizontal ? 'y' : 'x',
+                    locale: 'id-ID',
                     color: warna.teks,
                     plugins: {
                         legend: { display: type !== 'bar' && type !== 'line', position: 'bottom' },
                     },
                     scales: (type === 'bar' || type === 'line') ? {
-                        x: config.horizontal ? { beginAtZero: true, ticks: { precision: 0 } } : {},
-                        y: config.horizontal ? {} : { beginAtZero: config.beginAtZero !== false, ticks: { precision: 0 } },
+                        x: config.horizontal ? { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 4, maxRotation: 0, autoSkipPadding: 14 } } : {},
+                        y: config.horizontal ? { ticks: { autoSkip: false, callback(nilai) { return ringkasLabel(this.getLabelForValue(nilai), this.chart.width < 480 ? 12 : 28); } } } : { beginAtZero: config.beginAtZero !== false, ticks: { precision: 0 } },
                     } : {},
                 },
         });

@@ -20,7 +20,41 @@ export function handleSessionExpired(response) {
     return true;
 }
 
-export async function openAjaxModal(url) {
+let modalDimuat = null;
+
+function tandaiMemuat(tombol) {
+    const isi = tombol.innerHTML;
+    tombol.disabled = true;
+    tombol.setAttribute('aria-busy', 'true');
+    tombol.innerHTML = '<span class="loading loading-spinner loading-sm" aria-hidden="true"></span><span>Memuat...</span>';
+    return () => {
+        tombol.disabled = false;
+        tombol.removeAttribute('aria-busy');
+        tombol.innerHTML = isi;
+    };
+}
+
+export function openAjaxModal(url) {
+    if (modalDimuat) return modalDimuat;
+
+    const aktif = document.activeElement;
+    const pulihkan = aktif?.matches?.('button[onclick*="openAjaxModal"]') ? tandaiMemuat(aktif) : null;
+    const tanda = document.createElement('div');
+    tanda.className = 'modal modal-open';
+    tanda.setAttribute('role', 'status');
+    tanda.setAttribute('aria-label', 'Memuat form');
+    tanda.innerHTML = '<div class="modal-box space-y-4"><div class="flex items-center gap-2"><span class="loading loading-spinner loading-sm" aria-hidden="true"></span><span>Memuat form...</span></div><div class="skeleton h-10 w-full" aria-hidden="true"></div><div class="skeleton h-10 w-full" aria-hidden="true"></div><div class="skeleton h-24 w-full" aria-hidden="true"></div></div>';
+    document.body.append(tanda);
+
+    modalDimuat = muatModal(url).finally(() => {
+        modalDimuat = null;
+        tanda.remove();
+        pulihkan?.();
+    });
+    return modalDimuat;
+}
+
+async function muatModal(url) {
     const container = document.getElementById('modal-container');
     if (!container) return;
 
@@ -69,9 +103,8 @@ export async function submitAjaxForm(event, options = {}) {
     if (!window.wmsFormSubmit?.begin(form, event.submitter)) return false;
 
     try {
-        const method = form.querySelector('input[name="_method"]')?.value.toUpperCase() || 'POST';
         const response = await fetch(form.action, {
-            method,
+            method: 'POST',
             headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
             body: new URLSearchParams(new FormData(form)),
         });
@@ -79,7 +112,7 @@ export async function submitAjaxForm(event, options = {}) {
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
-            window.AppAlert?.ajaxError(data);
+            options.onError ? options.onError(data) : window.AppAlert?.ajaxError(data);
             return false;
         }
 
@@ -90,7 +123,7 @@ export async function submitAjaxForm(event, options = {}) {
         options.onSuccess?.(data);
         return true;
     } catch (error) {
-        window.AppAlert?.error('Gagal memproses permintaan.');
+        options.onError ? options.onError({}) : window.AppAlert?.error('Gagal memproses permintaan.');
         return false;
     } finally {
         window.wmsFormSubmit?.end(form);

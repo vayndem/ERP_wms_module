@@ -21,7 +21,7 @@ function markRequired(field, label) {
         marker.className = 'ml-1 text-error';
         marker.setAttribute('aria-hidden', 'true');
         marker.textContent = '*';
-        label.append(marker);
+        (label.querySelector('.label-text') ?? label).append(marker);
     }
 
     const accessible = document.createElement('span');
@@ -91,6 +91,38 @@ function showValidationErrors() {
     });
 }
 
+const KUNCI_ISIAN = 'wms-isian';
+
+function kolomDisimpan(form) {
+    return [...form.elements].filter((field) => field.name && !['hidden', 'password', 'file', 'submit', 'button'].includes(field.type));
+}
+
+function simpanIsian(form) {
+    if (form.method !== 'post') return;
+    const isian = kolomDisimpan(form).map((field) => [field.name, ['checkbox', 'radio'].includes(field.type) ? field.checked : field.value]);
+    sessionStorage.setItem(KUNCI_ISIAN, JSON.stringify({ halaman: location.pathname, aksi: form.getAttribute('action'), isian }));
+}
+
+function pulihkanIsian() {
+    const simpanan = JSON.parse(sessionStorage.getItem(KUNCI_ISIAN) || 'null');
+    sessionStorage.removeItem(KUNCI_ISIAN);
+    if (!simpanan || simpanan.halaman !== location.pathname || !document.getElementById('wms-validation-errors')) return;
+
+    const form = [...document.forms].find((calon) => calon.getAttribute('action') === simpanan.aksi);
+    if (!form) return;
+
+    const kolom = kolomDisimpan(form);
+    simpanan.isian.forEach(([name, value]) => {
+        const posisi = kolom.findIndex((field) => field.name === name);
+        if (posisi < 0) return;
+        const [field] = kolom.splice(posisi, 1);
+        if (typeof value === 'boolean') field.checked = value;
+        else field.value = value;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+}
+
 function submittingButton(form, submitter) {
     return submitter || form.querySelector('[type="submit"], button:not([type])');
 }
@@ -131,7 +163,9 @@ function enhance(root = document) {
 
 const nativeSubmit = HTMLFormElement.prototype.submit;
 HTMLFormElement.prototype.submit = function () {
-    if (begin(this)) nativeSubmit.call(this);
+    if (!begin(this)) return;
+    simpanIsian(this);
+    nativeSubmit.call(this);
 };
 
 document.addEventListener('submit', (event) => {
@@ -139,12 +173,15 @@ document.addEventListener('submit', (event) => {
     if (!begin(event.target, event.submitter)) {
         event.preventDefault();
         event.stopImmediatePropagation();
+        return;
     }
+    simpanIsian(event.target);
 });
 
 document.addEventListener('DOMContentLoaded', () => {
     enhance();
     showValidationErrors();
+    setTimeout(pulihkanIsian);
 
     new MutationObserver((mutations) => {
         mutations.forEach((mutation) => mutation.addedNodes.forEach((node) => {

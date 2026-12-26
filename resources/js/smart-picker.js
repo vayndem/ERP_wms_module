@@ -149,7 +149,9 @@ class SmartPicker {
 
     renderResults() {
         const term = this.search.value.trim().toLocaleLowerCase('id-ID');
-        const options = this.choices().filter((option) => !term || searchText(option).includes(term));
+        const options = this.choices().filter((option) => (term
+            ? searchText(option).includes(term)
+            : !option.dataset.cadangan || option.selected));
         if (!options.length) {
             this.results.innerHTML =
                 '<div class="flex items-center gap-2 p-3 text-sm text-base-content/50"><i class="fa-regular fa-folder-open"></i><span>Data tidak ditemukan</span></div>';

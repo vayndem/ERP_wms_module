@@ -13,9 +13,29 @@ const swalDefaults = Swal.mixin({
     },
 });
 
+const tampilkanDiBody = swalDefaults.fire;
+
+swalDefaults.fire = function (...args) {
+    const dialog = [...document.querySelectorAll('dialog:modal')].pop();
+    if (!dialog) return tampilkanDiBody.apply(this, args);
+
+    const opsi = typeof args[0] === 'object' ? args[0] : { title: args[0], html: args[1], icon: args[2] };
+    const hasil = tampilkanDiBody.call(this, { target: dialog, ...opsi });
+    dialog.addEventListener('close', () => {
+        const wadah = this.getContainer();
+        if (!wadah || !dialog.contains(wadah)) return;
+        document.body.append(wadah);
+        this.getConfirmButton()?.focus();
+    }, { once: true });
+    return hasil;
+};
+
 function normalizeMessage(message) {
     if (message === undefined || message === null || message === '') {
         return 'Terjadi kesalahan. Silakan coba kembali.';
+    }
+    if (message === 'Server Error') {
+        return 'Server sedang bermasalah dan permintaan belum diproses. Coba lagi; bila berulang, hubungi administrator.';
     }
     if (typeof message === 'object') {
         try {
@@ -101,7 +121,7 @@ const AppAlert = {
     },
 };
 
-window.Swal = Swal;
+window.Swal = swalDefaults;
 window.AppAlert = AppAlert;
 
 function migrateServerAlerts(root) {

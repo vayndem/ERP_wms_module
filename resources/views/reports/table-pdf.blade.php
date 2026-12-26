@@ -14,6 +14,7 @@
         td { padding: 6px; border: 1px solid #d1d5db; vertical-align: top; }
         tbody tr:nth-child(even) { background: #f8fafc; }
         .right { text-align: right; }
+        .summary td { font-weight: bold; }
         .empty { padding: 20px; color: #6b7280; text-align: center; }
         .footer { margin-top: 10px; color: #6b7280; font-size: 8px; }
     </style>
@@ -45,8 +46,8 @@
         </thead>
         <tbody>
             @forelse ($rows as $row)
-                <tr>
-                    <td>{{ $loop->iteration }}</td>
+                <tr @class(['summary' => !empty($row['ringkasan'])])>
+                    <td>{{ empty($row['ringkasan']) ? $loop->iteration : '' }}</td>
                     @foreach ($columns as $column)
                         <td class="{{ ($column['align'] ?? 'left') === 'right' ? 'right' : '' }}">{{ $row[$column['key']] ?? '-' }}</td>
                     @endforeach
@@ -59,6 +60,6 @@
         </tbody>
     </table>
 
-    <div class="footer">Total data: {{ $rows->count() }}</div>
+    <div class="footer">Total data: {{ $rows->filter(fn ($row) => empty($row['ringkasan']))->count() }}</div>
 </body>
 </html>

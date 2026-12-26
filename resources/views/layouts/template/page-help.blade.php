@@ -337,17 +337,12 @@
     }
 @endphp
 
-<div x-data="{ open: false }">
-    <button type="button" class="page-help-button" @click="open = true"
-        title="Cara menggunakan halaman ini" aria-label="Buka panduan halaman">
-        <i class="fa-solid fa-question"></i>
-    </button>
-
-    <div x-show="open" x-cloak class="fixed inset-0 z-50 bg-neutral/60" @click="open = false"
+<div x-data="{ open: false }" @wms-bantuan.window="open = true">
+    <div x-show="open" x-cloak class="fixed inset-0 z-[1100] bg-neutral/60" @click="open = false"
         x-transition.opacity></div>
 
     <div x-show="open" x-cloak
-        class="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col bg-base-100 shadow-2xl"
+        class="fixed inset-y-0 right-0 z-[1100] flex w-full max-w-sm flex-col bg-base-100 shadow-2xl"
         x-transition:enter="transition ease-out duration-200" x-transition:enter-start="translate-x-full"
         x-transition:enter-end="translate-x-0" x-transition:leave="transition ease-in duration-150"
         x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full">
@@ -360,7 +355,7 @@
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
-        <div class="flex-1 overflow-y-auto p-4">
+        <div class="page-help-isi flex-1 overflow-y-auto p-4">
             <p class="text-base-content/60">{{ $help['intro'] }}</p>
             <ol class="page-help-steps mt-3 flex flex-col gap-2 list-decimal pl-5">
                 @foreach ($help['steps'] as $step)
@@ -375,7 +370,7 @@
             @endif
             <div class="mt-4 flex items-center justify-between rounded-lg bg-base-200 p-3 text-sm">
                 <span class="text-base-content/50">Hak akses aktif</span>
-                <strong>{{ $roleName }} ({{ $userType }})</strong>
+                <strong>{{ $roleName }}</strong>
             </div>
         </div>
     </div>
