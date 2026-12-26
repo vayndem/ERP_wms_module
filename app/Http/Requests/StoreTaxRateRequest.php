@@ -21,8 +21,8 @@ class StoreTaxRateRequest extends FormRequest
         return [
             'tax_type' => ['required', Rule::in(['PPN', 'PPH23', 'PPH22', 'PPH4A2'])],
             'rate' => ['required', 'numeric', 'min:0', 'max:100'],
-            'effective_from' => ['required', 'date'],
-            'effective_until' => ['nullable', 'date', 'after_or_equal:effective_from'],
+            'effective_from' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
+            'effective_until' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'after_or_equal:effective_from'],
             'is_active' => ['required', 'boolean'],
             'description' => ['nullable', 'string', 'max:1000'],
         ];

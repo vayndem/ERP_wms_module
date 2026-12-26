@@ -32,7 +32,7 @@ class StorePesananPembelianRequest extends FormRequest
         $noPoTarget = $this->route('no_po') ?? $this->route('pembelian');
 
         return [
-            'tanggal'                     => 'required|date',
+            'tanggal'                     => 'required|date_format:Y-m-d|after_or_equal:2000-01-01',
             'supplier_id'                 => 'required|exists:suppliers,id',
             'gudang_id'                   => 'required|exists:gudangs,id',
             'no_order'                    => 'nullable|string|max:250',
@@ -40,12 +40,12 @@ class StorePesananPembelianRequest extends FormRequest
             'term'                        => 'nullable|string|max:250',
             'notes'                       => 'nullable|string',
             'is_ppn'                      => 'required|boolean',
-            'diskon'                      => 'nullable|numeric|min:0',
-            'ongkir'                      => 'nullable|numeric|min:0',
+            'diskon'                      => 'nullable|numeric|decimal:0,2|min:0',
+            'ongkir'                      => 'nullable|numeric|decimal:0,2|min:0',
             'input_label'                 => 'nullable|string|max:100',
             'details'                     => 'required|array|min:1',
             'details.*.bahan_id'          => 'required|exists:bahans,id',
-            'details.*.harga'             => 'required|numeric|min:0',
+            'details.*.harga'             => 'required|numeric|decimal:0,2|min:0',
             'details.*.request_detail_id' => 'nullable|exists:request_details,id',
             'details.*.jumlah'            => [
                 'required',

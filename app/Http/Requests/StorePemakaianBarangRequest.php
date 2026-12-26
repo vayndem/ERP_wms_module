@@ -17,7 +17,7 @@ class StorePemakaianBarangRequest extends FormRequest
         return [
             'kode_datapesanan' => 'nullable|string|max:100',
             'data_pesanan_id'  => ['nullable', 'integer', 'exists:wms_data_pesanan,id'],
-            'tanggal'          => 'required|date',
+            'tanggal'          => 'required|date_format:Y-m-d|after_or_equal:2000-01-01',
             'id_barang'        => 'required|exists:bahans,id',
             'id_gudang_asal'   => 'required|exists:gudangs,id',
             'id_gudang_tujuan' => 'nullable|exists:gudangs,id',

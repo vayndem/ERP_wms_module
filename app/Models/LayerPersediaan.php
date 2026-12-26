@@ -26,7 +26,7 @@ class LayerPersediaan extends Model
     ];
 
     protected $casts = [
-        'transaction_date' => 'date',
+        'transaction_date' => 'date:Y-m-d',
         'initial_quantity' => 'decimal:6',
         'remaining_quantity' => 'decimal:6',
         'unit_cost' => 'decimal:4',

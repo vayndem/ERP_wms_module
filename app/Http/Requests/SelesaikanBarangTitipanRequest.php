@@ -11,7 +11,7 @@ class SelesaikanBarangTitipanRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return Gate::allows('operateWarehouse') || Gate::allows('viewWmsControl');
+        return Gate::allows('operateWarehouse');
     }
 
     public function rules(): array
@@ -22,7 +22,7 @@ class SelesaikanBarangTitipanRequest extends FormRequest
                 BarangTitipan::DIBELI,
                 BarangTitipan::HILANG,
             ])],
-            'tanggal_kembali' => ['nullable', 'date'],
+            'tanggal_kembali' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
         ];
     }
 

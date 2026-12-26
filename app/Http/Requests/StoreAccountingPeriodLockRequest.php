@@ -15,8 +15,8 @@ class StoreAccountingPeriodLockRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'period_start' => ['required', 'date'],
-            'period_end' => ['required', 'date', 'after_or_equal:period_start'],
+            'period_start' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
+            'period_end' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'after_or_equal:period_start'],
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
         ];
     }

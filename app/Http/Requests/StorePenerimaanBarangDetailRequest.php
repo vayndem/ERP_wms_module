@@ -19,7 +19,7 @@ class StorePenerimaanBarangDetailRequest extends FormRequest
             'id_kategori'            => 'required|integer|exists:kategori_bahans,id',
             'jumlah_barang_diterima' => 'required|numeric|gt:0',
             'lot_number'             => 'nullable|string|max:80',
-            'harga'                  => 'required|numeric|gt:0',
+            'harga'                  => 'required|numeric|decimal:0,2|gt:0',
         ];
     }
 }

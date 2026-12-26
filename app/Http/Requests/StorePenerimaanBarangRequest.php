@@ -19,7 +19,7 @@ class StorePenerimaanBarangRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tanggal'                          => 'required|date',
+            'tanggal'                          => 'required|date_format:Y-m-d|after_or_equal:2000-01-01',
             'no_po'                            => 'required|string|exists:wms_pesanan_pembelian,no_po',
             'no_sj'                            => 'required|string|max:250',
             'no_invoice'                       => 'nullable|string|max:50',
@@ -29,7 +29,7 @@ class StorePenerimaanBarangRequest extends FormRequest
             'details.*.id_kategori'            => 'required|integer|exists:kategori_bahans,id',
             'details.*.jumlah_barang_diterima' => 'required|numeric|gt:0',
             'details.*.lot_number'             => 'nullable|string|max:80',
-            'details.*.expires_at'             => 'nullable|date',
+            'details.*.expires_at'             => 'nullable|date_format:Y-m-d|after_or_equal:2000-01-01',
             'confirm_over_receive'             => 'nullable|boolean',
         ];
     }

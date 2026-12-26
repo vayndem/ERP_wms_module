@@ -19,7 +19,7 @@ class PemakaianBarang extends Model
     protected $guarded = ['id'];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'jumlah' => 'decimal:6',
         'jumlah_stok' => 'decimal:6',
         'harga_satuan' => 'decimal:4',

@@ -16,7 +16,7 @@ class JamKerjaProduksi extends Model
     ];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'jam' => 'decimal:2',
         'tarif_tenaga_kerja_per_jam' => 'decimal:2',
         'tarif_overhead_per_jam' => 'decimal:2',

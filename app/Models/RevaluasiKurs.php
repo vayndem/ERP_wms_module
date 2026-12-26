@@ -18,7 +18,7 @@ class RevaluasiKurs extends Model
     ];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'valas_beredar' => 'decimal:2',
         'kurs_lama' => 'decimal:4',
         'kurs_baru' => 'decimal:4',

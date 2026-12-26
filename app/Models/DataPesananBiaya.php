@@ -17,7 +17,7 @@ class DataPesananBiaya extends Model
     ];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'nilai' => 'decimal:2',
     ];
 

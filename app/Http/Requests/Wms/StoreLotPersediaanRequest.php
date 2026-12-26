@@ -9,8 +9,8 @@ class StoreLotPersediaanRequest extends WarehouseOperationRequest
         return [
             'bahan_id' => ['required', 'integer', 'exists:bahans,id'],
             'lot_number' => ['required', 'string', 'max:100'],
-            'manufactured_at' => ['nullable', 'date'],
-            'expires_at' => ['nullable', 'date', 'after_or_equal:manufactured_at'],
+            'manufactured_at' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
+            'expires_at' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2000-01-01', 'after_or_equal:manufactured_at'],
         ];
     }
 }

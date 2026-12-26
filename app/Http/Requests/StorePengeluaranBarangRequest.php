@@ -10,18 +10,17 @@ class StorePengeluaranBarangRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('operateWarehouse') === true
-            || $this->user()?->can('viewWmsControl') === true;
+        return $this->user()?->can('operateWarehouse') === true;
     }
 
     public function rules(): array
     {
         return [
-            'tanggal' => 'required|date',
+            'tanggal' => 'required|date_format:Y-m-d|after_or_equal:2000-01-01',
             'supplier_id' => 'required|integer|exists:suppliers,id',
             'pesanan_jasa_id' => 'nullable|integer|exists:wms_pesanan_pembelian,id',
             'keperluan' => ['required', Rule::in(array_keys(PengeluaranBarang::KEPERLUAN))],
-            'estimasi_kembali' => 'nullable|date|after_or_equal:tanggal',
+            'estimasi_kembali' => 'nullable|date_format:Y-m-d|after_or_equal:2000-01-01|after_or_equal:tanggal',
             'catatan' => 'nullable|string|max:255',
             'items' => 'required|array|min:1',
             'items.*.aset_id' => 'nullable|integer|exists:wms_asets,id',

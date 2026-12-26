@@ -23,7 +23,7 @@ class CrossDock extends Model
     ];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'jumlah' => 'decimal:6',
         'dikirim_pada' => 'datetime',
     ];

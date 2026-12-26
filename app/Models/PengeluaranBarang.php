@@ -30,9 +30,9 @@ class PengeluaranBarang extends Model
     ];
 
     protected $casts = [
-        'tanggal' => 'date',
-        'estimasi_kembali' => 'date',
-        'tanggal_kembali' => 'date',
+        'tanggal' => 'date:Y-m-d',
+        'estimasi_kembali' => 'date:Y-m-d',
+        'tanggal_kembali' => 'date:Y-m-d',
     ];
 
     public function supplier(): BelongsTo

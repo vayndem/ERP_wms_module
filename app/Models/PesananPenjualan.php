@@ -25,7 +25,7 @@ class PesananPenjualan extends Model
     ];
 
     protected $casts = [
-        'tanggal' => 'date',
+        'tanggal' => 'date:Y-m-d',
         'is_ppn' => 'boolean',
         'plafon_dilampaui' => 'boolean',
         'eksposur_saat_dibuat' => 'decimal:2',

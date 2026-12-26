@@ -10,8 +10,7 @@ class TerimaPengeluaranBarangRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('operateWarehouse') === true
-            || $this->user()?->can('viewWmsControl') === true;
+        return $this->user()?->can('operateWarehouse') === true;
     }
 
     protected function prepareForValidation(): void
@@ -24,7 +23,7 @@ class TerimaPengeluaranBarangRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tanggal_kembali' => 'required|date',
+            'tanggal_kembali' => 'required|date_format:Y-m-d|after_or_equal:2000-01-01',
             'baris' => 'required|array|min:1',
             'baris.*.status' => ['nullable', Rule::in([
                 PengeluaranBarangDetail::KEMBALI,

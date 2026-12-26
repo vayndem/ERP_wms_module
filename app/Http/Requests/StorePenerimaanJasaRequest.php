@@ -31,13 +31,13 @@ class StorePenerimaanJasaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tanggal' => 'required|date',
+            'tanggal' => 'required|date_format:Y-m-d|after_or_equal:2000-01-01',
             'no_po' => 'required|exists:wms_pesanan_pembelian,no_po',
             'no_sj' => 'required|string|max:250',
             'items' => 'required|array|min:1',
             'items.*.service_po_detail_id' => 'required|distinct|exists:wms_pesanan_jasa_detail,id',
             'items.*.progress_percent' => 'required|numeric|in:100',
-            'items.*.amount' => 'required|numeric|gt:0',
+            'items.*.amount' => 'required|numeric|decimal:0,2|gt:0',
             'items.*.department_cost_center' => 'nullable|string|max:150',
             'items.*.notes' => 'nullable|string|max:1000',
             'items.*.allocations' => 'nullable|array',

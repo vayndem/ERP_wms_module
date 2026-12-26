@@ -29,8 +29,8 @@ class Aset extends Model
     protected $table = 'wms_asets';
     protected $guarded = [];
     protected $casts = [
-        'acquisition_date' => 'date', 'depreciation_start_date' => 'date',
-        'last_depreciation_date' => 'date', 'acquisition_cost' => 'decimal:2',
+        'acquisition_date' => 'date:Y-m-d', 'depreciation_start_date' => 'date:Y-m-d',
+        'last_depreciation_date' => 'date:Y-m-d', 'acquisition_cost' => 'decimal:2',
         'residual_value' => 'decimal:2', 'opening_accumulated_depreciation' => 'decimal:2',
         'accumulated_depreciation' => 'decimal:2', 'book_value' => 'decimal:2',
     ];

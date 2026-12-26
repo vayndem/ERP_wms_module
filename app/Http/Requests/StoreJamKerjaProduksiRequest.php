@@ -17,7 +17,7 @@ class StoreJamKerjaProduksiRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tanggal' => ['required', 'date'],
+            'tanggal' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
             'pusat_kerja_id' => ['required', 'integer', 'exists:wms_pusat_kerja,id'],
             'jam' => ['required', 'numeric', 'gt:0', 'max:9999'],
             'keterangan' => ['nullable', 'string', 'max:255'],

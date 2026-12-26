@@ -14,6 +14,6 @@ class StoreAutomaticDepreciationRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['posting_date' => 'required|date', 'period_label' => 'required|string|max:100'];
+        return ['posting_date' => 'required|date_format:Y-m-d|after_or_equal:2000-01-01', 'period_label' => 'required|string|max:100'];
     }
 }

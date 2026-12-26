@@ -20,8 +20,8 @@ class CatatanLaporanKeuangan extends Model
     ];
 
     protected $casts = [
-        'periode_dari' => 'date',
-        'periode_sampai' => 'date',
+        'periode_dari' => 'date:Y-m-d',
+        'periode_sampai' => 'date:Y-m-d',
     ];
 
     public const BAGIAN_NARATIF = [

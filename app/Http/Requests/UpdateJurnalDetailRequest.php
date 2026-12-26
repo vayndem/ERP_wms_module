@@ -31,8 +31,8 @@ class UpdateJurnalDetailRequest extends FormRequest
             'coa_id'     => ['required', 'integer', Rule::exists('wms_bagan_akun', 'id')->where(
                 fn($query) => $query->where('is_active', 1)->where('is_postable', 1)
             )],
-            'debit'      => 'nullable|numeric|min:0',
-            'kredit'     => 'nullable|numeric|min:0',
+            'debit'      => 'nullable|numeric|decimal:0,2|min:0',
+            'kredit'     => 'nullable|numeric|decimal:0,2|min:0',
             'keterangan' => 'nullable|string',
         ];
     }

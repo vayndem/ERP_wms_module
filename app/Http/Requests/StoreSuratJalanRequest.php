@@ -16,7 +16,7 @@ class StoreSuratJalanRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tanggal' => ['required', 'date'],
+            'tanggal' => ['required', 'date_format:Y-m-d', 'after_or_equal:2000-01-01'],
             'nomor_kendaraan' => ['nullable', 'string', 'max:30'],
             'pengirim' => ['nullable', 'string', 'max:100'],
             'keterangan' => ['nullable', 'string', 'max:1000'],

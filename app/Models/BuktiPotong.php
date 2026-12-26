@@ -57,8 +57,8 @@ class BuktiPotong extends Model
     ];
 
     protected $casts = [
-        'tanggal_pemotongan' => 'date',
-        'tanggal_diterbitkan' => 'date',
+        'tanggal_pemotongan' => 'date:Y-m-d',
+        'tanggal_diterbitkan' => 'date:Y-m-d',
         'dasar_pengenaan' => 'decimal:2',
         'tarif' => 'decimal:4',
         'jumlah_pph' => 'decimal:2',
