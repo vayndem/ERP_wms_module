@@ -16,6 +16,7 @@ class AuthServiceProvider extends ServiceProvider
             return $user->isSuperAdmin() ? true : null;
         });
 
+        Gate::define('lihatHarga', fn (User $user) => $user->hasAnyRole([User::ROLE_SUPER_ADMIN, User::ROLE_PURCHASING, User::ROLE_FINANCE, User::ROLE_ACCOUNTING, User::ROLE_ACCOUNTING_MANAGER]));
         Gate::define('viewWmsControl', fn (User $user) => $user->isWarehouseOperator() || $user->isPurchasing() || $user->isAccounting());
         Gate::define('operateWarehouse', fn (User $user) => $user->isWarehouseOperator());
         Gate::define('controlInventoryFinance', fn (User $user) => $user->isAccounting());

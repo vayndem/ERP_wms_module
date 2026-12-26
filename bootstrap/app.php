@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -29,10 +30,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->web(append: [
+            \App\Http\Middleware\TolakParameterAneh::class,
             \App\Http\Middleware\PastikanAkunAktif::class,
+            \App\Http\Middleware\SembunyikanHarga::class,
+            \Illuminate\Session\Middleware\AuthenticateSession::class,
         ]);
 
         $middleware->api(prepend: [
+            \App\Http\Middleware\TolakParameterAneh::class,
             \Illuminate\Routing\Middleware\ThrottleRequests::class . ':api',
         ]);
 
@@ -45,6 +50,14 @@ return Application::configure(basePath: dirname(__DIR__))
             'password',
             'password_confirmation',
         ]);
+
+        $exceptions->render(function (QueryException $e, Request $request) {
+            $pesan = 'Data gagal diproses. Periksa isian lalu coba lagi; bila berulang, hubungi administrator.';
+
+            return $request->expectsJson() || $request->ajax()
+                ? response()->json(['success' => false, 'message' => $pesan], 500)
+                : back()->withInput($request->except('password', 'password_confirmation', 'current_password'))->withErrors(['database' => $pesan]);
+        });
     })
     ->withSchedule(function (Schedule $schedule) {
         $schedule->command('wms:hitung-replenishment')

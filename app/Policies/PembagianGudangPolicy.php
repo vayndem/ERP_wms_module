@@ -17,14 +17,14 @@ class PembagianGudangPolicy
     }
     public function create(User $u): bool
     {
-        return $this->ok($u);
+        return false;
     }
     public function update(User $u, PembagianGudang $m): bool
     {
-        return $this->ok($u);
+        return false;
     }
     public function delete(User $u, PembagianGudang $m): bool
     {
-        return $this->ok($u);
+        return false;
     }
 }

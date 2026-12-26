@@ -38,6 +38,11 @@ class PusatKerja extends Model
         return $this->hasMany(OperasiBom::class, 'pusat_kerja_id');
     }
 
+    public function tarifBelumDiisi(): bool
+    {
+        return (float) $this->tarif_tenaga_kerja_per_jam <= 0 && (float) $this->tarif_overhead_per_jam <= 0;
+    }
+
     public function isAktif(): bool
     {
         return $this->status === self::AKTIF;

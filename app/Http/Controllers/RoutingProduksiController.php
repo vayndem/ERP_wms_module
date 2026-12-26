@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\StoreOperasiBomRequest;
 use App\Http\Requests\StorePusatKerjaRequest;
 use App\Models\Bom;
@@ -9,8 +11,9 @@ use App\Models\DataPesanan;
 use App\Models\Gudang;
 use App\Models\PusatKerja;
 use App\Services\RoutingProduksiService;
+use App\Services\HargaTersembunyi;
+use App\Http\Requests\UpdateTarifPusatKerjaRequest;
 use Illuminate\Http\Request;
-use RuntimeException;
 
 class RoutingProduksiController extends Controller
 {
@@ -25,8 +28,16 @@ class RoutingProduksiController extends Controller
         $pesananId = $request->integer('pesanan') ?: null;
         $pesanan = $pesananId ? DataPesanan::with('bahanHasil')->find($pesananId) : null;
 
+        $pusatKerja = PusatKerja::with('gudang')->orderBy('kode')->get()
+            ->each(fn (PusatKerja $pusat) => $pusat->setAttribute('tarif_belum_diisi', $pusat->tarifBelumDiisi()));
+
+        if ($request->user()->cannot('lihatHarga') && $request->user()->cannot('create', PusatKerja::class)) {
+            HargaTersembunyi::dariModel($pusatKerja);
+            HargaTersembunyi::dariModel(array_filter([$bom, $pesanan]));
+        }
+
         return view('routing_produksi.index', [
-            'pusatKerja' => PusatKerja::with('gudang')->orderBy('kode')->get(),
+            'pusatKerja' => $pusatKerja,
             'gudang' => Gudang::where('aktif', true)->orderBy('nama')->get(['id', 'nama']),
             'bomPilihan' => Bom::with('bahan')->orderBy('kode')->get(),
             'bom' => $bom,
@@ -43,11 +54,20 @@ class RoutingProduksiController extends Controller
     {
         try {
             $this->routing->simpanPusatKerja($request->validated(), $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withInput()->withErrors(['pusat_kerja' => $e->getMessage()]);
         }
 
         return back()->with('success', 'Pusat kerja ditambahkan.');
+    }
+
+    public function tarifPusatKerja(UpdateTarifPusatKerjaRequest $request, PusatKerja $pusatKerja)
+    {
+        $pusatKerja->update($request->validated());
+
+        return back()->with('success', "Tarif pusat kerja {$pusatKerja->nama} disimpan.");
     }
 
     public function statusPusatKerja(Request $request, PusatKerja $pusatKerja)
@@ -56,7 +76,9 @@ class RoutingProduksiController extends Controller
 
         try {
             $this->routing->ubahStatusPusatKerja($pusatKerja, (string) $request->input('status', PusatKerja::NONAKTIF));
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['pusat_kerja' => $e->getMessage()]);
         }
 
@@ -67,7 +89,9 @@ class RoutingProduksiController extends Controller
     {
         try {
             $this->routing->simpanOperasi($bom, $request->validated()['operasi']);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['operasi' => $e->getMessage()]);
         }
 

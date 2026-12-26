@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Support\Facades\Auth;
 use App\Models\LogAudit;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use RuntimeException;
 
 class UserAccountService
 {
@@ -49,17 +50,21 @@ class UserAccountService
 
         $user->update($atribut);
 
+        if (isset($atribut['password']) && Auth::id() === $user->id) {
+            Auth::setUser($user);
+        }
+
         return $user;
     }
 
     public function nonaktifkan(User $user, User $oleh): User
     {
         if ($user->id === $oleh->id) {
-            throw new RuntimeException('Anda tidak dapat menonaktifkan akun Anda sendiri.');
+            throw new AturanBisnis('Anda tidak dapat menonaktifkan akun Anda sendiri.');
         }
 
         if (!$user->is_active) {
-            throw new RuntimeException('Akun ini sudah nonaktif.');
+            throw new AturanBisnis('Akun ini sudah nonaktif.');
         }
 
         if ($user->isSuperAdmin()) {
@@ -82,7 +87,7 @@ class UserAccountService
     public function aktifkanKembali(User $user): User
     {
         if ($user->is_active) {
-            throw new RuntimeException('Akun ini sudah aktif.');
+            throw new AturanBisnis('Akun ini sudah aktif.');
         }
 
         $user->forceFill([
@@ -97,7 +102,7 @@ class UserAccountService
     public function gantiPassword(User $user, string $passwordLama, string $passwordBaru): void
     {
         if (!Hash::check($passwordLama, $user->password)) {
-            throw new RuntimeException('Password lama tidak sesuai.');
+            throw new AturanBisnis('Password lama tidak sesuai.');
         }
 
         $user->update(['password' => $passwordBaru]);
@@ -164,7 +169,7 @@ class UserAccountService
             ->exists();
 
         if (!$lain) {
-            throw new RuntimeException('Super Admin aktif terakhir tidak boleh dinonaktifkan atau diturunkan perannya.');
+            throw new AturanBisnis('Super Admin aktif terakhir tidak boleh dinonaktifkan atau diturunkan perannya.');
         }
     }
 }

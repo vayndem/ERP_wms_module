@@ -214,6 +214,11 @@ class User extends Authenticatable
         return in_array($gudangId, $this->accessibleGudangIds($ability), true);
     }
 
+    public function bolehBertindakDiGudang(int $gudangId, ?string $ability = null): bool
+    {
+        return !$this->isWarehouseOperator() || $this->canAccessGudang($gudangId, $ability);
+    }
+
     public function getRoleNameAttribute(): string
     {
         return self::ROLE_NAMES[(int) $this->type] ?? 'Unknown';

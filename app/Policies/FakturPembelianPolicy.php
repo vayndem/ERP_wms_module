@@ -61,15 +61,24 @@ class FakturPembelianPolicy
     public function update(User $user, FakturPembelian $invoice): bool
     {
         return $this->canManageInvoices($user)
-            && $invoice->status !== FakturPembelian::VOID
+            && $invoice->status === FakturPembelian::PENDING_APPROVAL
             && !$this->memilikiPembayaran($invoice)
-            && $invoice->match_status === 'PENDING'
             && !$this->memilikiJurnalFaktur($invoice);
     }
 
     public function delete(User $user, FakturPembelian $invoice): bool
     {
         return $this->canManageInvoices($user) && $invoice->status !== FakturPembelian::VOID && !$this->memilikiPembayaran($invoice);
+    }
+
+    public function isiNomorPajak(User $user, FakturPembelian $invoice): bool
+    {
+        return $this->canManageInvoices($user) && $invoice->bisaIsiNomorPajak();
+    }
+
+    public function catatPpnImpor(User $user): bool
+    {
+        return $this->canPayInvoices($user);
     }
 
     public function pay(User $user, FakturPembelian $invoice): bool
@@ -83,6 +92,16 @@ class FakturPembelianPolicy
     public function voidPayment(User $user, FakturPembelian $invoice): bool
     {
         return $this->canPayInvoices($user) && $invoice->status !== FakturPembelian::VOID;
+    }
+
+    public function buatNotaDiskon(User $user, FakturPembelian $invoice): bool
+    {
+        return $this->canManageInvoices($user);
+    }
+
+    public function setujuiNotaDiskon(User $user, FakturPembelian $invoice): bool
+    {
+        return $this->canApproveInvoices($user);
     }
 
     public function approve(User $user, FakturPembelian $invoice): bool

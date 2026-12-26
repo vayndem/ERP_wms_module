@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\Aset;
 use App\Models\LampiranDokumen;
 use App\Models\User;
 
@@ -10,6 +11,10 @@ class LampiranDokumenPolicy
     public function view(User $user, LampiranDokumen $lampiran): bool
     {
         $induk = $lampiran->lampiran;
+
+        if ($induk instanceof Aset) {
+            return $user->can('viewFinancials', $induk);
+        }
 
         return $induk !== null && $user->can('view', $induk);
     }

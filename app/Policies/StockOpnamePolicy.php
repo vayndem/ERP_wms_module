@@ -29,7 +29,7 @@ class StockOpnamePolicy
 
     private function canAccessOpnameWarehouse(User $user, StockOpname $opname): bool
     {
-        if (!$user->isProduction()) {
+        if (!$user->isWarehouseOperator()) {
             return true;
         }
 
@@ -85,6 +85,22 @@ class StockOpnamePolicy
     public function reject(User $user, StockOpname $opname): bool
     {
         return $this->approve($user, $opname);
+    }
+
+    public function recount(User $user, StockOpname $opname): bool
+    {
+        return $opname->status === StockOpname::APPROVED && $this->bolehMenanganiMacet($user, $opname);
+    }
+
+    public function cancel(User $user, StockOpname $opname): bool
+    {
+        return $this->recount($user, $opname);
+    }
+
+    private function bolehMenanganiMacet(User $user, StockOpname $opname): bool
+    {
+        return $this->canApproveOpname($user)
+            || ($this->canPrepareOpname($user) && $this->canAccessOpnameWarehouse($user, $opname));
     }
 
     public function post(User $user, StockOpname $opname): bool

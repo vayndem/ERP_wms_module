@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AturanBisnis;
+use Illuminate\Database\QueryException;
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\LogAudit;
@@ -9,7 +11,6 @@ use App\Models\User;
 use App\Models\UserRole;
 use App\Services\UserAccountService;
 use Illuminate\Http\Request;
-use RuntimeException;
 
 class UserController extends Controller
 {
@@ -27,6 +28,7 @@ class UserController extends Controller
             }
 
             return datatables()->of($query)
+                ->whitelist(['name', 'email', 'role_label'])
                 ->addColumn('role_label', fn ($row) => $row->role_name)
                 ->addColumn('status_label', fn ($row) => $row->is_active ? 'AKTIF' : 'NONAKTIF')
                 ->addColumn('login_terakhir', fn ($row) => $row->last_login_at?->translatedFormat('d M Y H:i') ?? 'Belum pernah')
@@ -76,7 +78,9 @@ class UserController extends Controller
     {
         try {
             $this->akun->perbarui($user, $request->validated());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['type' => $e->getMessage()])->withInput();
         }
 
@@ -89,7 +93,9 @@ class UserController extends Controller
 
         try {
             $this->akun->nonaktifkan($user, $request->user());
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['user' => $e->getMessage()]);
         }
 
@@ -102,7 +108,9 @@ class UserController extends Controller
 
         try {
             $this->akun->aktifkanKembali($user);
-        } catch (RuntimeException $e) {
+        } catch (QueryException $e) {
+            throw $e;
+        } catch (AturanBisnis $e) {
             return back()->withErrors(['user' => $e->getMessage()]);
         }
 
@@ -125,6 +133,10 @@ class UserController extends Controller
                 ]);
 
             return datatables()->of($query)
+                ->whitelist(['created_at', 'event', 'ip_address', 'email', 'pengguna'])
+                ->filterColumn('email', fn ($builder, $keyword) => $builder->where('metadata->email', 'like', "%{$keyword}%"))
+                ->filterColumn('pengguna', fn ($builder, $keyword) => $builder->whereHas('user', fn ($user) => $user->where('name', 'like', "%{$keyword}%")))
+                ->orderColumn('email', fn ($builder, $arah) => $builder->orderBy('metadata->email', $arah))
                 ->addColumn('waktu', fn ($row) => $row->created_at->translatedFormat('d M Y H:i:s'))
                 ->addColumn('pengguna', fn ($row) => $row->user->name ?? ($row->metadata['email'] ?? 'Tidak dikenal'))
                 ->addColumn('email', fn ($row) => $row->metadata['email'] ?? '-')
